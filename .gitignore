@@ -3,3 +3,7 @@ www/
 /android/      # só o projeto Android gerado na raiz.
                # Sem a barra, isto também ignorava icons/android,
                # e os ícones do lançador nunca subiam.
+.hallmark/     # registro do Hallmark: 25 capturas de tela e o JSON do
+               # estado "antes". É material de trabalho de uma sessão de
+               # design, não do app — 6,8 MB que não têm por que viajar
+               # no repositório público.
