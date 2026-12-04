@@ -74,6 +74,15 @@ JavaScript puro, ES modules, **sem framework e sem build**. ~110 arquivos `.js`.
   `Backup.importar` **funde, não sobrescreve**: prática pelo maior, progresso
   campo a campo (estudada OR, melhor quiz, autoavaliação mais recente), sessões
   e avaliações por união, config pelo carimbo mais recente.
+- `js/violao.js` — som do violão por Karplus-Strong estendido, sem nenhum
+  arquivo de áudio. O atraso do laço é FRACIONÁRIO (parte inteira + filtro
+  passa-tudo): com comprimento inteiro, como era antes, a nota saía até 33
+  cents abaixo. O decaimento é por TEMPO (tau), não por volta do laço — por
+  volta, a nota aguda morria em meio segundo. `criarCorpo()` é a caixa de
+  ressonância: filtros realçando onde a caixa de um violão clássico responde.
+  É aproximação por filtro, não resposta medida de instrumento real.
+  `renderNota()` é função pura, para `scripts/conferir-som.mjs` medir a
+  afinação sem navegador.
 - `js/icones.js` — ícones Tabler embutidos + aviso de licença.
 - `sw.js` — **gerado**. Nunca edite à mão.
 
@@ -85,12 +94,13 @@ node scripts/validar-curso.mjs       # 167 aulas, 0 erros — e a resposta certa
 node scripts/conferir-perguntas.mjs  # 20 mil perguntas geradas (Teoria e CAGED)
 node scripts/conferir-acordes.mjs    # 264 acordes, 536 formas, tocadas no papel
 node scripts/conferir-treino.mjs     # padrões do treino diário, tocados no papel
+node scripts/conferir-som.mjs        # afinação do violão sintetizado (49 notas)
 node scripts/conferir-contraste.mjs  # WCAG medido na tela, nos dois temas
                                      # (precisa de playwright instalado)
 node scripts/gerar-sw.mjs            # regenera sw.js, js/versao.js, versao.json
 ```
 
-Os seis rodam no workflow `conferir.yml`. **Rode `gerar-sw.mjs` sempre que mudar
+Os sete rodam no workflow `conferir.yml`. **Rode `gerar-sw.mjs` sempre que mudar
 qualquer arquivo do app**, senão o celular continua servindo o cache velho.
 
 **Pergunta de quiz tem uma regra que não se negocia: a resposta certa aparece na

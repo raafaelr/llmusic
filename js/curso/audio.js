@@ -1,7 +1,7 @@
 // Tocador de exemplos das aulas: nota solta, acorde, escala e trechos de partitura.
 // Usa o som de violão sintetizado (js/violao.js), então não existe nenhum arquivo de áudio.
 // Um tocador por tela: a tela cria com criarTocador() e chama fechar() ao sair.
-import { tocarNota, tocarAcorde } from '../violao.js';
+import { tocarNota, tocarAcorde, criarCorpo } from '../violao.js';
 import { VALOR } from '../musica/notacao.js';
 
 export function criarTocador() {
@@ -16,7 +16,12 @@ export function criarTocador() {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       saida = ctx.createGain();
       saida.gain.value = 0.9;
-      saida.connect(ctx.destination);
+      // A caixa do violão fica aqui, UMA por tela, e não uma por nota: o
+      // instrumento tem um corpo só, e repetir os filtros a cada nota
+      // custaria processamento à toa no celular.
+      const corpo = criarCorpo(ctx);
+      saida.connect(corpo.entrada);
+      corpo.saida.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;

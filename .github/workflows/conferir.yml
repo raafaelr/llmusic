@@ -64,3 +64,10 @@ jobs:
       # rodízio, para nenhum dia produzir um treino impossível.
       - name: Treino diário é tocável
         run: node scripts/conferir-treino.mjs
+
+      # O som do violão é sintetizado por algoritmo, e algoritmo desafinado
+      # desafina em silêncio: a versão anterior saía 33 cents abaixo nas
+      # cordas agudas. Este passo mede a frequência que sai, por
+      # autocorrelação, nas 49 notas do braço e em duas taxas de amostragem.
+      - name: Violão sintetizado está afinado
+        run: node scripts/conferir-som.mjs
