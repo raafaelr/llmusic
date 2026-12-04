@@ -50,6 +50,33 @@ function figura(svg, legenda, extra) {
   return f;
 }
 
+// Quais opções aparecem na tela, garantindo que a certa esteja entre elas.
+//
+// ISTO JÁ ESTEVE ERRADO, e o erro foi feio: o código embaralhava a lista
+// inteira e mostrava `lista.slice(0, 6)`. Nos exercícios de identificar nota
+// na pauta são SETE nomes (Mi Fá Sol Lá Si Dó Ré) para seis botões — então
+// uma vez a cada sete rodadas a resposta certa simplesmente não estava na
+// tela. Quem estudava escolhia qualquer uma, e o app respondia "✗ Era Ré"
+// com um Ré que nunca apareceu. Pior defeito possível num app de ensino:
+// faz a pessoa duvidar do que ela sabe.
+//
+// A diferença agora é que a resposta certa entra PRIMEIRO e o corte só
+// atinge os distratores. A invariante vale por construção, não por sorte —
+// não depende de quantas opções o exercício oferecer.
+//
+// Exportada de propósito: dá para testar sem navegador, e é o que
+// scripts/validar-curso.mjs faz, em todas as combinações.
+export function opcoesVisiveis(opcoes, certa, max = 6, aleatorio = Math.random) {
+  const embaralhar = (l) => {
+    const a = [...l];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(aleatorio() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const unicas = [...new Set(opcoes)];
+  const distratores = embaralhar(unicas.filter((o) => o !== certa));
+  return embaralhar([certa, ...distratores.slice(0, Math.max(0, max - 1))]);
+}
+
 // ---------------------------------------------------------------------------
 // Fábrica: cria um renderizador ligado a uma tela (com áudio e microfone próprios)
 // ---------------------------------------------------------------------------
@@ -496,10 +523,8 @@ export function criarRenderizador(ctx = {}) {
     }
 
     function responder(opcoes, certa, explicacao) {
-      const lista = [...new Set(opcoes)];
-      // embaralha
-      for (let i = lista.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [lista[i], lista[j]] = [lista[j], lista[i]]; }
-      lista.slice(0, 6).forEach((o) => {
+      const lista = opcoesVisiveis(opcoes, certa, 6);
+      lista.forEach((o) => {
         const bt = el('button', 'botao-sec opcao', o);
         bt.onclick = () => {
           if (travado) return;
@@ -515,7 +540,15 @@ export function criarRenderizador(ctx = {}) {
         };
         opc.append(bt);
       });
-      if (!lista.includes(certa)) opc.append(el('p', 'dica', ''));
+      // Esta guarda existia antes e nascia morta: conferia a lista inteira em
+      // vez das opções mostradas, e acrescentava um <p> VAZIO, que não diz
+      // nada a ninguém. Agora ela confere o que está na tela e, se algum dia
+      // a resposta certa não estiver lá, grita — em vez de deixar quem está
+      // estudando concluir que entendeu errado.
+      if (!lista.includes(certa)) {
+        opc.append(el('p', 'feedback errado', 'Defeito neste exercício: a resposta certa ("' + certa
+          + '") não está entre as opções. Pule esta pergunta e me avise.'));
+      }
     }
 
     function fim() {

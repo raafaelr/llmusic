@@ -72,13 +72,27 @@ JavaScript puro, ES modules, **sem framework e sem build**. ~110 arquivos `.js`.
 ## Antes de dar qualquer coisa por pronta
 
 ```sh
-node scripts/validar-curso.mjs      # 167 aulas, 0 erros
-node scripts/conferir-contraste.mjs # WCAG nos dois temas
-node scripts/gerar-sw.mjs           # regenera sw.js, js/versao.js, versao.json
+node scripts/validar-curso.mjs       # 167 aulas, 0 erros — e a resposta certa
+                                     # sempre entre as opções de cada exercício
+node scripts/conferir-perguntas.mjs  # 20 mil perguntas geradas (Teoria e CAGED)
+node scripts/conferir-acordes.mjs    # 264 acordes, 536 formas, tocadas no papel
+node scripts/conferir-contraste.mjs  # WCAG medido na tela, nos dois temas
+                                     # (precisa de playwright instalado)
+node scripts/gerar-sw.mjs            # regenera sw.js, js/versao.js, versao.json
 ```
 
-Os três rodam no workflow `conferir.yml`. **Rode `gerar-sw.mjs` sempre que mudar
+Os cinco rodam no workflow `conferir.yml`. **Rode `gerar-sw.mjs` sempre que mudar
 qualquer arquivo do app**, senão o celular continua servindo o cache velho.
+
+**Pergunta de quiz tem uma regra que não se negocia: a resposta certa aparece na
+tela, sempre.** Já esteve quebrado — o renderizador embaralhava as opções e
+mostrava só as seis primeiras, e os exercícios de identificar nota têm sete
+nomes. Uma rodada em sete não tinha resposta possível, e o app ainda dizia
+"✗ Era Ré" com um Ré que nunca apareceu. Num app de ensino isso é o pior
+defeito que existe: faz quem está aprendendo duvidar do que já sabe. Quem
+mexer em `opcoesVisiveis` (js/curso/blocos.js) ou criar tipo de exercício novo
+tem de manter a invariante POR CONSTRUÇÃO, e o validador prova isso em todas
+as combinações — não por amostragem.
 
 Para ver na tela: `python3 -m http.server 8765` e abrir `localhost:8765`. Playwright
 (Chromium) está disponível para conferir as telas de verdade — conferir a 360 px e

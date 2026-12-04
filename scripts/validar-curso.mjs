@@ -157,8 +157,89 @@ for (const [id, { a }] of porId) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// A RESPOSTA CERTA SEMPRE APARECE NA TELA
+//
+// Isto já esteve quebrado e passou despercebido por meses: o renderizador
+// embaralhava as opções e mostrava só as seis primeiras. Nos exercícios de
+// identificar nota na pauta são sete nomes para seis botões — uma rodada a
+// cada sete não tinha resposta possível, e o app ainda dizia "✗ Era Ré" com
+// um Ré que nunca esteve na tela.
+//
+// A validação de antes conferia só os blocos do tipo "perguntas", e conferia
+// a quantidade de opções digitadas — não o que o renderizador mostra. Então
+// não tinha como pegar este caso, que vem de uma lista CALCULADA.
+//
+// Agora o teste é direto: para cada lista de opções que o curso produz, e
+// para cada resposta possível dentro dela, chama a mesma função que a tela
+// chama e confere que a certa está entre as mostradas. Com embaralhamento
+// determinístico, para o resultado não depender de sorte.
+const { opcoesVisiveis } = await import(pathToFileURL(RAIZ + '/js/curso/blocos.js').href);
+
+function conferirOpcoes(nome, lista) {
+  const unicas = [...new Set(lista)];
+  for (const certa of unicas) {
+    // Vários embaralhamentos: um só poderia passar por acaso.
+    for (let s = 0; s < 40; s++) {
+      let x = s * 2654435761 + 1;
+      const prng = () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; };
+      const vistas = opcoesVisiveis(unicas, certa, 6, prng);
+      if (!vistas.includes(certa)) {
+        return erro(nome + ': a resposta "' + certa + '" não aparece entre as opções mostradas');
+      }
+      if (vistas.length > 6) return erro(nome + ': ' + vistas.length + ' opções mostradas (o máximo é 6)');
+      if (new Set(vistas).size !== vistas.length) return erro(nome + ': opção repetida na tela');
+    }
+  }
+}
+
+// As listas que cada tipo de exercício monta, reproduzidas aqui a partir dos
+// mesmos dados da aula. Se um tipo novo aparecer, EX_OK obriga a declará-lo,
+// e esta lista também precisa crescer — por isso o erro no final.
+const PC_NOTA = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+const midiDeTexto = (t) => {
+  const m = /^([a-g])(#|b)?(\d)$/.exec(t);
+  return m ? 12 * (Number(m[3]) + 1) + PC_NOTA[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : null;
+};
+const { nomeDaNota } = await import(pathToFileURL(RAIZ + '/js/leitura.js').href);
+const NOME_FIGURA_V = { semibreve: 'Semibreve', minima: 'Mínima', seminima: 'Semínima', colcheia: 'Colcheia', semicolcheia: 'Semicolcheia', fusa: 'Fusa' };
+const NOMES_CORDA_V = { 1: 'Mi (fina)', 2: 'Si', 3: 'Sol', 4: 'Ré', 5: 'Lá', 6: 'Mi (grossa)' };
+const SEM_OPCOES = new Set(['ouvido']);   // só "Subiu" e "Desceu"
+
+let blocosConferidos = 0;
+for (const [id, { a }] of porId) {
+  (a.blocos || []).forEach((b, i) => {
+    if (b.t !== 'exercicio' || SEM_OPCOES.has(b.tipo)) return;
+    const onde = id + ' bloco ' + i + ' (' + b.tipo + ')';
+    let lista = null;
+    if (b.tipo === 'identificar-nota') {
+      const pool = b.notas || ['e4', 'f4', 'g4', 'a4', 'b4', 'c5', 'd5', 'e5'];
+      const midis = pool.map(midiDeTexto);
+      if (midis.some((m) => m === null)) return erro(onde + ': nota em formato desconhecido na lista');
+      lista = midis.map(nomeDaNota);
+    } else if (b.tipo === 'nome-figura') {
+      lista = (b.figuras || ['semibreve', 'minima', 'seminima', 'colcheia', 'semicolcheia']).map((f) => NOME_FIGURA_V[f]);
+      if (lista.some((x) => !x)) return erro(onde + ': figura sem nome conhecido');
+    } else if (b.tipo === 'corda') {
+      lista = (b.cordas || [1, 2, 3, 4, 5, 6]).map((c) => NOMES_CORDA_V[c]);
+      if (lista.some((x) => !x)) return erro(onde + ': corda fora de 1 a 6');
+    } else if (b.tipo === 'figura') {
+      lista = ['4 tempos', '2 tempos', '1 tempo', '½ tempo', '¼ de tempo'];
+    } else if (b.tipo === 'perguntas') {
+      (b.perguntas || []).forEach((p, k) => conferirOpcoes(onde + ' pergunta ' + k, p.opcoes || []));
+      blocosConferidos++;
+      return;
+    } else {
+      return erro(onde + ': tipo de exercício sem conferência de opções — acrescente-o em validar-curso.mjs');
+    }
+    conferirOpcoes(onde, lista);
+    blocosConferidos++;
+  });
+}
+
 const aud = auditar(niveis);
 console.log('\n--- Cobertura curricular ---');
+console.log(`Opções conferidas em ${blocosConferidos} blocos de exercício.`);
 aud.porNivel.forEach((n) => console.log(`Nível ${n.n}: ${n.feitos}/${n.total} assuntos (${n.pct}%) — ${n.titulo}`));
 console.log(`TOTAL: ${aud.feitos}/${aud.total} (${aud.pct}%)`);
 console.log(`\nAulas: ${porId.size} · Erros: ${erros} · Avisos: ${avisos}`);

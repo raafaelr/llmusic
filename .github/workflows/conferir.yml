@@ -50,3 +50,10 @@ jobs:
       # cada uma no papel e compara as notas que soam com a fórmula do acorde.
       - name: Acordes do dicionário soam o que dizem soar
         run: node scripts/conferir-acordes.mjs
+
+      # As perguntas da Teoria e do CAGED também são geradas. Este passo roda
+      # 20 mil delas e exige que a resposta certa esteja entre as opções — e,
+      # onde a teoria permite recalcular, que a resposta marcada seja mesmo a
+      # certa, por uma conta feita fora do código que gerou a pergunta.
+      - name: Perguntas geradas têm resposta certa entre as opções
+        run: node scripts/conferir-perguntas.mjs
