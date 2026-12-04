@@ -1,9 +1,18 @@
+# ATENÇÃO: o git NÃO aceita comentário no fim da linha de um padrão.
+# "/android/   # texto" não ignora /android/ — o padrão passa a ser a linha
+# inteira, com os espaços e o "#". Por isso todo comentário aqui mora na
+# sua própria linha. Era assim que /android/ estava: protegia nada.
+# Para conferir se um padrão pega mesmo: git check-ignore -v <caminho>
+
 node_modules/
 www/
-/android/      # só o projeto Android gerado na raiz.
-               # Sem a barra, isto também ignorava icons/android,
-               # e os ícones do lançador nunca subiam.
-.hallmark/     # registro do Hallmark: 25 capturas de tela e o JSON do
-               # estado "antes". É material de trabalho de uma sessão de
-               # design, não do app — 6,8 MB que não têm por que viajar
-               # no repositório público.
+
+# Só o projeto Android gerado na raiz. A barra na frente importa: sem ela,
+# isto também ignoraria icons/android, e os ícones do lançador nunca subiam.
+/android/
+
+# Registro do Hallmark: capturas de tela e o JSON do estado "antes", para
+# comparar depois do redesenho. Material de trabalho de uma sessão de
+# design, não do app — megabytes de PNG que não têm por que viajar num
+# repositório público.
+.hallmark/
