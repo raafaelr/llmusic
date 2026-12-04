@@ -19,7 +19,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const RAIZ = resolve(process.argv[2] || process.cwd());
-const { renderNota, frequencia } = await import(pathToFileURL(RAIZ + '/js/violao.js').href);
+const { renderNota, frequencia, VARIANTES } = await import(pathToFileURL(RAIZ + '/js/violao.js').href);
 
 let erros = 0, avisos = 0;
 const erro = (m) => { erros++; console.log('ERRO  ' + m); };
@@ -58,7 +58,8 @@ for (const sr of [44100, 48000]) {
   console.log('--- ' + sr + ' Hz ---');
   let pior = 0, piorNota = null;
   for (const midi of NOTAS) {
-    const x = renderNota(sr, midi, 2.4);
+   for (let variante = 0; variante < VARIANTES.length; variante++) {
+    const x = renderNota(sr, midi, 2.4, { variante });
     const alvo = frequencia(midi);
 
     // 1. afinação
@@ -87,6 +88,20 @@ for (const sr of [44100, 48000]) {
 
     // 4. ataque sem estalo
     if (Math.abs(x[0]) > 0.02) erro('midi ' + midi + ': a primeira amostra já vale ' + x[0].toFixed(3) + ' (estalo)');
+   }
+  }
+
+  // 5. AS VARIANTES TÊM DE VARIAR. Se fossem quase iguais, o cache estaria
+  //    de volta na prática: a mesma nota soando idêntica toda vez, que é o
+  //    que faz o ouvido reconhecer máquina. E têm de variar SÓ no timbre:
+  //    variante que muda a afinação seria desafinação, não naturalidade.
+  for (const midi of [45, 60, 76]) {
+    const vs = VARIANTES.map((_, i) => renderNota(sr, midi, 1.0, { variante: i }));
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) {
+      let dif = 0;
+      for (let k = 0; k < vs[i].length; k++) dif = Math.max(dif, Math.abs(vs[i][k] - vs[j][k]));
+      if (dif < 0.05) erro('midi ' + midi + ': variantes ' + i + ' e ' + j + ' são quase idênticas (' + dif.toFixed(4) + ')');
+    }
   }
   console.log('  ' + NOTAS.length + ' notas · pior desvio: ' + pior.toFixed(2) + ' cents (midi ' + piorNota + ')');
 }
