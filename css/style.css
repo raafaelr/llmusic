@@ -1293,7 +1293,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
    de cinco passos iguais, cinco molduras não separam nada — um fio separa.
    O que continua com caixa é o que é ação: os botões. */
 .plano-bloco { display: flex; align-items: flex-start; gap: 10px; padding: var(--e-3) 0;
-  border-bottom: 1px solid var(--linha); background: none; }
+  border-bottom: 1px solid var(--linha); background: none;
+  /* flex-wrap para o treino do dia descer para uma linha inteira: na coluna
+     do texto sobram 190px em 320px, e tablatura não cabe em 190px. */
+  flex-wrap: wrap; }
 .plano-bloco:first-of-type { border-top: 1px solid var(--linha); }
 .plano-bloco .min { flex: 0 0 56px; font-variant-numeric: tabular-nums; color: var(--suave); font-size: 14px; }
 .plano-bloco .corpo { flex: 1; min-width: 0; }
@@ -2137,3 +2140,39 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
   .dic-folha { grid-template-columns: repeat(4, 1fr); }
   .dic-cartao { border-color: var(--cinza-impresso); break-inside: avoid; }
 }
+
+/* ---------------------------------------------------------------------------
+   TREINO DENTRO DO "HOJE"
+   O exercício de técnica acontece no próprio bloco da rotina: tablatura, som,
+   metrônomo e registro. Antes era um link que levava para outra aba, e quem
+   estava com o violão na mão perdia o cronômetro de vista no meio da sessão.
+   --------------------------------------------------------------------------- */
+.treino {
+  flex: 1 0 100%;
+  margin-top: var(--e-3);
+  padding: var(--e-3);
+  border: 1px solid var(--linha-controle);
+  border-radius: var(--r-md);
+  background: var(--superficie-2);
+  display: flex; flex-direction: column; gap: var(--e-2);
+}
+.treino-titulo { font-family: var(--fonte-titulo); font-size: var(--txt-md); font-weight: 600; margin: 0; line-height: 1.15; }
+/* A fonte da referência clássica fica visível de propósito: saber que o
+   arpejo vem de Giuliani é parte do que se aprende aqui. */
+.treino-fonte { margin: 0; font-size: var(--txt-xs); color: var(--suave); }
+.treino-tab { width: 100%; height: auto; display: block; min-width: 520px; }
+.treino-controles { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; }
+.treino-controles .botao-sec { min-height: 44px; flex: 1 1 170px; }
+/* Em 320px os dois botões ficavam com 142px e o rótulo "Ouvir o padrão"
+   quebrava dentro do botão. Com base de 170px eles caem cada um na sua
+   linha em vez de rachar o texto. Medido em 320, 360 e 414. */
+.treino-estado:empty { display: none; }
+.treino-passos { margin: 0; padding-left: var(--e-5); display: flex; flex-direction: column; gap: var(--e-1); font-size: var(--txt-sm); }
+.treino-hist { margin: 0; }
+
+/* A nota que está soando. Só cor e contorno: a tablatura não pode saltar de
+   posição a cada nota, senão o olho perde a linha. */
+.tabl-nota.tocando .tabl-casa { fill: var(--sobre-destaque); font-weight: 800; }
+.tabl-nota.tocando .tabl-fundo { fill: var(--destaque); stroke: var(--destaque); }
+.tabl-nota.tocando .tabl-haste, .tabl-nota.tocando .tabl-viga { stroke: var(--destaque); }
+@media (prefers-reduced-motion: reduce) { .tabl-nota.tocando .tabl-fundo { transition: none; } }

@@ -14,8 +14,9 @@ export const ROTINAS = [
     para: 'O formato de referência deste curso. Cobre técnica, leitura, repertório e teoria no mesmo dia.',
     blocos: [
       { min: 5, titulo: 'Aquecimento', o_que: 'Cordas soltas com som pleno e uma escala lenta em duas oitavas. Sem velocidade, sem metrônomo. Atenção ao contato do dedo e à postura.', rota: 'afinador' },
-      { min: 10, titulo: 'Técnica de mão direita', o_que: 'Arpejos: dez fórmulas do Op. 1 de Giuliani ou o padrão da peça que você estuda. Com metrônomo, anotando o andamento atingido.', rota: 'metronomo' },
-      { min: 10, titulo: 'Técnica de mão esquerda', o_que: 'Escalas, ligados, pestana ou mudanças de posição — um por dia, em rodízio. Com metrônomo e critério de domínio.', tipos: ['escalas', 'cromatismos', 'independencia', 'coordenacao'], rota: 'exercicios' },
+      { min: 10, titulo: 'Técnica de mão direita', o_que: 'Arpejos no enquadramento do Op. 1 de Giuliani: a mão esquerda só segura Dó e Sol7, e a direita percorre o padrão do dia.', treino: 'direita' },
+      { min: 10, titulo: 'Técnica de mão esquerda', o_que: 'As 24 ordens possíveis dos dedos 1-2-3-4, uma por dia, em rodízio, subindo e descendo as seis cordas.', treino: 'esquerda' },
+      { min: 5, titulo: 'A técnica virando música', o_que: 'O padrão de mão direita de hoje sobre uma cadência clássica de domínio público.', treino: ['aplicacao'] },
       { min: 5, titulo: 'Leitura à primeira vista', o_que: 'Material novo, todos os dias, sem parar. Mais fácil que o seu nível. Nunca repita a mesma peça de leitura na mesma semana.', rota: 'leitura' },
       { min: 20, titulo: 'Repertório', o_que: 'Dois ou três pontos de trabalho escolhidos antes de começar. Nada de tocar a peça inteira repetidamente: isso é execução, não estudo.', rota: 'repertorio' },
       { min: 5, titulo: 'Teoria ou percepção', o_que: 'Uma aula do curso, um exercício de percepção ou a análise de um trecho da peça que você estuda.', rota: 'curso' },
@@ -29,7 +30,7 @@ export const ROTINAS = [
     para: 'Para os dias corridos. Mantém o essencial: um pouco de técnica, repertório e leitura.',
     blocos: [
       { min: 3, titulo: 'Aquecimento', o_que: 'Cordas soltas e uma escala lenta.', rota: '' },
-      { min: 7, titulo: 'Técnica', o_que: 'Um único exercício, com metrônomo e objetivo claro.', tipos: ['escalas', 'arpejos', 'cromatismos', 'coordenacao', 'independencia'], rota: 'exercicios' },
+      { min: 7, titulo: 'Técnica', o_que: 'As duas mãos, em versão curta: o padrão de mão direita do dia, a ginástica da esquerda e a aplicação numa cadência clássica.', treino: ['direita', 'esquerda', 'aplicacao'] },
       { min: 15, titulo: 'Repertório', o_que: 'Um ponto de trabalho só, bem escolhido.', rota: 'repertorio' },
       { min: 5, titulo: 'Leitura', o_que: 'Um trecho novo, sem parar.', rota: 'leitura' }
     ]
@@ -40,7 +41,7 @@ export const ROTINAS = [
     minutos: 20,
     para: 'Para dias impossíveis. Não desenvolve, mas impede o retrocesso — e mantém o hábito.',
     blocos: [
-      { min: 5, titulo: 'Aquecimento e técnica', o_que: 'Escala lenta e um exercício curto.', rota: '' },
+      { min: 5, titulo: 'Aquecimento e técnica', o_que: 'As duas mãos, devagar: os quatro dedos da esquerda na ordem do dia e o padrão da direita. Dia curto não é dia sem técnica.', treino: ['esquerda', 'direita'] },
       { min: 10, titulo: 'Repertório', o_que: 'Execução completa de uma peça, sem corrigir.', rota: '' },
       { min: 5, titulo: 'Leitura', o_que: 'Um trecho novo.', rota: 'leitura' }
     ]
@@ -52,8 +53,9 @@ export const ROTINAS = [
     para: 'Para quem prepara recital, prova ou concurso. Inclui execução completa e gravação.',
     blocos: [
       { min: 5, titulo: 'Aquecimento', o_que: 'Notas longas, som pleno, atenção à postura.', rota: '' },
-      { min: 15, titulo: 'Técnica de mão direita', o_que: 'Arpejos e, se for o caso, tremolo ou rasgueado, com metrônomo.', rota: 'metronomo' },
-      { min: 15, titulo: 'Técnica de mão esquerda', o_que: 'Escalas em três oitavas, ligados, pestanas e mudanças de posição.', tipos: ['escalas', 'cromatismos', 'independencia', 'coordenacao'], rota: 'exercicios' },
+      { min: 15, titulo: 'Técnica de mão direita', o_que: 'Arpejos no enquadramento do Op. 1 de Giuliani, com metrônomo e andamento anotado.', treino: 'direita' },
+      { min: 15, titulo: 'Técnica de mão esquerda', o_que: 'As 24 ordens dos dedos 1-2-3-4, em rodízio, com posição nova a cada dia.', treino: 'esquerda' },
+      { min: 5, titulo: 'A técnica virando música', o_que: 'O padrão de mão direita de hoje sobre uma cadência clássica de domínio público.', treino: ['aplicacao'] },
       { min: 10, titulo: 'Leitura à primeira vista', o_que: 'Duas peças novas, sem parar, com metrônomo.', rota: 'leitura' },
       { min: 30, titulo: 'Repertório', o_que: 'Três pontos de trabalho, escolhidos antes. Isolar, progredir, transferir.', rota: 'repertorio' },
       { min: 10, titulo: 'Execução completa', o_que: 'Uma peça inteira, sem parar, gravada. Tocar inteiro é uma habilidade diferente de tocar trechos.', rota: '' },
@@ -67,9 +69,9 @@ export const ROTINAS = [
     para: 'Para semanas em que o objetivo é destravar um problema técnico específico.',
     blocos: [
       { min: 5, titulo: 'Aquecimento', o_que: 'Sem metrônomo, som pleno.', rota: '' },
-      { min: 15, titulo: 'Exercício principal', o_que: 'O exercício que resolve o problema da semana: isolamento, progressão, critério.', tipos: ['escalas', 'arpejos', 'cromatismos', 'coordenacao', 'independencia'], rota: 'exercicios' },
-      { min: 10, titulo: 'Exercício secundário', o_que: 'Outra competência, em rodízio, para não perder o resto.', tipos: ['escalas', 'arpejos', 'cromatismos', 'coordenacao', 'independencia'], rota: 'exercicios' },
-      { min: 10, titulo: 'Transferência', o_que: 'O trecho real da peça em que esse problema aparece.', rota: 'repertorio' },
+      { min: 15, titulo: 'Exercício principal', o_que: 'O padrão de mão direita do dia, isolado, com metrônomo e andamento anotado.', treino: 'direita' },
+      { min: 10, titulo: 'Exercício secundário', o_que: 'A ginástica da mão esquerda, para não perder independência enquanto o foco é outro.', treino: 'esquerda' },
+      { min: 10, titulo: 'Transferência', o_que: 'O mesmo padrão sobre uma cadência clássica — onde a técnica vira música.', treino: ['aplicacao'] },
       { min: 5, titulo: 'Tocar por prazer', o_que: 'Algo que já sai bem.', rota: '' }
     ]
   }

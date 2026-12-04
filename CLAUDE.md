@@ -49,6 +49,14 @@ JavaScript puro, ES modules, **sem framework e sem build**. ~110 arquivos `.js`.
   `acharAula(id)`, `todasAsAulas(niveis)`, `carregarNivel(n)`.
 - `js/curso/blocos.js` — vocabulário dos blocos de aula. Toda figura sai como
   `<figure class="bloco-fig emoldurado">`.
+- `js/curso/treino.js` — treino diário GERADO: 26 padrões de mão direita no
+  enquadramento do Op. 1 de Giuliani (Dó e Sol7 alternando, domínio público) e
+  as 24 permutações dos dedos 1-2-3-4 da mão esquerda, mais cadências clássicas
+  de domínio público para aplicar o padrão. `treinoDoDia(diaISO)` é rodízio
+  determinístico — uma semente por eixo, senão os índices ficam correlacionados.
+  Os exercícios acontecem DENTRO da aba Hoje (`js/views/plano.js`), com
+  tablatura, som, metrônomo e registro; a Central de Exercícios continua como
+  biblioteca de consulta.
 - `js/curso/progresso.js` — `NOTA_MINIMA = 0.75`, `pedeViolao(aula)`, `proximaPratica()`.
 - `js/musica/notacao.js` — gravação da pauta. Um espaço da pauta = `2 * H`. Cabeça de
   nota com a altura de um espaço, haste de 3,5 espaços, direção pela 3ª linha.
@@ -76,12 +84,13 @@ node scripts/validar-curso.mjs       # 167 aulas, 0 erros — e a resposta certa
                                      # sempre entre as opções de cada exercício
 node scripts/conferir-perguntas.mjs  # 20 mil perguntas geradas (Teoria e CAGED)
 node scripts/conferir-acordes.mjs    # 264 acordes, 536 formas, tocadas no papel
+node scripts/conferir-treino.mjs     # padrões do treino diário, tocados no papel
 node scripts/conferir-contraste.mjs  # WCAG medido na tela, nos dois temas
                                      # (precisa de playwright instalado)
 node scripts/gerar-sw.mjs            # regenera sw.js, js/versao.js, versao.json
 ```
 
-Os cinco rodam no workflow `conferir.yml`. **Rode `gerar-sw.mjs` sempre que mudar
+Os seis rodam no workflow `conferir.yml`. **Rode `gerar-sw.mjs` sempre que mudar
 qualquer arquivo do app**, senão o celular continua servindo o cache velho.
 
 **Pergunta de quiz tem uma regra que não se negocia: a resposta certa aparece na

@@ -57,3 +57,10 @@ jobs:
       # certa, por uma conta feita fora do código que gerou a pergunta.
       - name: Perguntas geradas têm resposta certa entre as opções
         run: node scripts/conferir-perguntas.mjs
+
+      # Os padrões de mão direita e de mão esquerda do treino diário também
+      # são gerados. Este passo toca cada um no papel: corda, casa, dedo, e se
+      # a mão abre mais casas do que uma mão abre. Também confere um ano de
+      # rodízio, para nenhum dia produzir um treino impossível.
+      - name: Treino diário é tocável
+        run: node scripts/conferir-treino.mjs

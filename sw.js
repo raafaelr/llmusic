@@ -7,8 +7,8 @@
 // A versão abaixo é a impressão digital do conteúdo: mudou um byte, muda ela,
 // e o celular troca o cache velho pelo novo sozinho.
 //
-// Arquivos no cache: 126 na instalação + 3 sob demanda
-const VERSAO = 'llmusic-903499db4ec0';
+// Arquivos no cache: 127 na instalação + 3 sob demanda
+const VERSAO = 'llmusic-c219bf54e7cd';
 
 const ARQUIVOS = [
   './',
@@ -71,6 +71,7 @@ const ARQUIVOS = [
   './js/curso/progresso.js',
   './js/curso/repertorio.js',
   './js/curso/tecnicas.js',
+  './js/curso/treino.js',
   './js/curso/tutor.js',
   './js/db.js',
   './js/estudo.js',

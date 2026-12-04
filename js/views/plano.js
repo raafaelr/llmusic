@@ -4,6 +4,9 @@ import { ROTINAS, rotinaPorId, DIAS, DIAS_CURTO, SEMANA_PADRAO, METAS_SUGERIDAS,
 import { Config, Pratica, Sessoes } from '../db.js';
 import { hojeISO, comecarPratica, pararPratica, minutosTexto } from '../pratica.js';
 import { icone, botaoIcone } from '../icones.js';
+import { treinoDoDia } from '../curso/treino.js';
+import { desenharTab, eventosDaTab } from '../musica/tablatura.js';
+import { criarTocador } from '../curso/audio.js';
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -35,9 +38,171 @@ export function montar(raiz, ir) {
   const tela = el('main', 'tela plano-tela');
   raiz.append(tela);
 
+  // Um tocador e um metrônomo para a tela inteira: vários blocos de treino
+  // dividem os dois, e dois contextos de áudio abertos ao mesmo tempo é o
+  // caminho certo para o som picotar no celular.
+  const tocador = criarTocador();
+  let metro = null;            // { parar() } do metrônomo em andamento
+  let tocandoQual = null;      // qual bloco está soando, para o botão voltar ao normal
+
+  function pararSom() {
+    tocador.parar();
+    if (metro) { metro.parar(); metro = null; }
+    tocandoQual = null;
+  }
+
+  // Metrônomo simples, construído sobre o mesmo contexto de áudio do tocador.
+  // Não reusei js/views/metronomo.js porque aquilo é uma TELA inteira; aqui
+  // só preciso do clique, e puxar a tela toda traria junto botões, estado e
+  // layout que não cabem dentro de um bloco da rotina.
+  function baterMetronomo(bpm, acentoCada = 0) {
+    const ctx = tocador.contexto();
+    if (!ctx) return null;
+    let n = 0;
+    const id = setInterval(() => {
+      const forte = acentoCada && n % acentoCada === 0;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.value = forte ? 1600 : 1000;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(forte ? 0.5 : 0.3, ctx.currentTime + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.05);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.06);
+      n++;
+    }, 60000 / bpm);
+    return { parar: () => clearInterval(id) };
+  }
+
   function parar() {
     if (cronometro) { clearInterval(cronometro); cronometro = null; }
+    pararSom();
     pararPratica();
+  }
+
+  // -------------------------------------------------------------------------
+  // O TREINADOR DENTRO DO "HOJE"
+  // -------------------------------------------------------------------------
+  // Antes, um bloco de técnica era um link: saía do Hoje, abria a Central de
+  // Exercícios e mostrava uma ficha de TEXTO (explicação, digitação escrita,
+  // botão "registrei"). Nada tocava, nada se movia, e no meio da sessão você
+  // perdia o cronômetro de vista. Agora o exercício acontece aqui: a
+  // tablatura do dia, o som para ouvir o alvo antes de tentar, o metrônomo e
+  // o registro — sem sair da aba.
+  function montarTreino(parte, registro) {
+    const caixa = el('div', 'treino');
+    caixa.append(el('h3', 'treino-titulo', parte.titulo));
+    caixa.append(el('p', 'treino-fonte', parte.fonte));
+    if (parte.o_que) caixa.append(el('p', 'cartao-desc', parte.o_que));
+
+    // A tablatura. Rola na horizontal porque uma cadência de cinco acordes
+    // não cabe em 360px sem ficar ilegível — e ilegível não se pratica.
+    const rola = el('div', 'rola-h');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    rola.append(svg);
+    // `largura` define o viewBox, e é ele que decide o tamanho real do número
+    // da casa na tela. Com o padrão (1000) a tablatura saía a 52% e o número
+    // ficava com 7px — pequeno demais para ler com o violão na mão. Com 520,
+    // que é a largura que ela ocupa, a escala vira 1:1 e o número sai nos
+    // 14px de projeto. Dois compassos por linha: um por linha deixaria o
+    // bloco da mão esquerda com onze linhas de altura.
+    // Quantos compassos por linha: o alvo são ~11 notas por linha, que é o
+    // que cabe em 520px sem os números se encostarem. Compasso de 4 notas
+    // (mão esquerda) cabe 3 por linha; de 5 (arpejos), 2. Fixar em 2 deixava
+    // o bloco da mão esquerda com quase 2000px de altura — duas telas e meia
+    // para um exercício só, medido.
+    const porCompasso = Math.max(1, parte.compassos[0].notas.length);
+    const quebrar = Math.max(1, Math.round(11 / porCompasso));
+    desenharTab(svg, { compassos: parte.compassos, dedos: true, quebrar, largura: 520 });
+    // A classe entra DEPOIS: desenharTab faz svg.setAttribute('class', ...) e
+    // sobrescreve o que estiver lá. Pôr antes não funcionava, e o resultado
+    // era a tablatura herdando outro estilo e saindo pequena demais para ler.
+    svg.classList.add('treino-tab');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Tablatura do exercício: ' + parte.titulo);
+    caixa.append(rola);
+
+    const eventos = eventosDaTab(parte.compassos);
+    // Cada nota da tablatura é um <g class="tabl-nota" data-i="N">, e o N é a
+    // ordem dentro do compasso. Como eventosDaTab devolve os eventos de todos
+    // os compassos em sequência, a ordem no documento é a mesma — por isso dá
+    // para destacar pela posição na lista.
+    const notasSvg = () => [...svg.querySelectorAll('g.tabl-nota')];
+
+    // Controles.
+    const linha = el('div', 'treino-controles');
+    const rotBpm = el('label', 'campo-bpm');
+    rotBpm.append(el('span', '', 'BPM '));
+    const inpBpm = document.createElement('input');
+    inpBpm.type = 'number'; inpBpm.min = 40; inpBpm.max = 180; inpBpm.step = 4;
+    inpBpm.value = (registro[parte.id] && registro[parte.id].bpm) || 60;
+    inpBpm.className = 'campo-num';
+    inpBpm.setAttribute('aria-label', 'Andamento em batidas por minuto');
+    rotBpm.append(inpBpm);
+
+    const btOuvir = el('button', 'botao-sec', '▶ Ouvir o padrão');
+    const btMetro = el('button', 'botao-sec', '◌ Metrônomo');
+    btMetro.setAttribute('aria-pressed', 'false');
+    linha.append(rotBpm, btOuvir, btMetro);
+    caixa.append(linha);
+
+    const estado = el('p', 'feedback treino-estado', '');
+    estado.setAttribute('aria-live', 'polite');
+    caixa.append(estado);
+
+    btOuvir.onclick = async () => {
+      if (tocandoQual === parte.id) { pararSom(); btOuvir.textContent = '▶ Ouvir o padrão'; estado.textContent = ''; return; }
+      pararSom();
+      tocandoQual = parte.id;
+      btOuvir.textContent = '■ Parar';
+      estado.textContent = 'Ouça o alvo antes de tentar.';
+      const alvos = notasSvg();
+      await tocador.sequencia(eventos, {
+        bpm: Number(inpBpm.value) || 60,
+        // Destaca a nota que está soando: ver e ouvir juntos é o que ensina
+        // qual dedo faz qual som.
+        aoTocar: (i) => {
+          alvos.forEach((n) => n.classList.remove('tocando'));
+          if (alvos[i]) alvos[i].classList.add('tocando');
+        },
+        aoFim: () => {
+          alvos.forEach((n) => n.classList.remove('tocando'));
+          if (tocandoQual === parte.id) { tocandoQual = null; btOuvir.textContent = '▶ Ouvir o padrão'; estado.textContent = ''; }
+        }
+      });
+    };
+
+    btMetro.onclick = () => {
+      if (metro) { metro.parar(); metro = null; btMetro.setAttribute('aria-pressed', 'false'); btMetro.textContent = '◌ Metrônomo'; return; }
+      metro = baterMetronomo(Number(inpBpm.value) || 60, parte.compassos[0] ? parte.compassos[0].notas.length : 0);
+      if (!metro) { estado.textContent = 'Não consegui ligar o som neste aparelho.'; return; }
+      btMetro.setAttribute('aria-pressed', 'true');
+      btMetro.textContent = '■ Parar o metrônomo';
+    };
+
+    // Como fazer: passos curtos, porque isto é lido com o violão na mão.
+    const passos = el('ol', 'treino-passos');
+    parte.comoFazer.forEach((p) => passos.append(el('li', '', p)));
+    caixa.append(passos);
+
+    // Registro, na mesma gaveta da Central — o histórico continua um só.
+    const r = registro[parte.id] || { vezes: 0, bpm: null };
+    const hist = el('p', 'legenda treino-hist', r.vezes
+      ? 'Feito ' + r.vezes + ' vez(es)' + (r.bpm ? ' · melhor andamento: ' + r.bpm + ' BPM' : '')
+      : 'Ainda não registrado.');
+    const btReg = el('button', 'botao-principal', '✓ Pratiquei este');
+    btReg.onclick = async () => {
+      const atual = await Config.obter(C_EXERC, {});
+      const antes = atual[parte.id] || { vezes: 0, bpm: null };
+      const bpm = Number(inpBpm.value) || 60;
+      atual[parte.id] = { vezes: (antes.vezes || 0) + 1, ultimo: hojeISO(), bpm: Math.max(antes.bpm || 0, bpm) };
+      await Config.guardar(C_EXERC, atual);
+      hist.textContent = 'Feito ' + atual[parte.id].vezes + ' vez(es) · melhor andamento: ' + atual[parte.id].bpm + ' BPM';
+      estado.textContent = '✓ Registrado.';
+      estado.className = 'feedback treino-estado certo';
+    };
+    caixa.append(hist, btReg);
+    return caixa;
   }
 
   async function desenhar() {
@@ -116,8 +281,23 @@ export function montar(raiz, ir) {
       corpo.append(el('span', 'cartao-desc', b.o_que));
       // Blocos de técnica abrem direto no exercício do dia, em vez de jogarem o
       // aluno na Central com a lista inteira para filtrar no meio da sessão.
-      const ex = b.tipos ? exercicioDoDia(b, { registro: regExerc, diaISO: hojeISO(), excluir: jaEscolhidos }) : null;
-      if (ex) {
+      // Bloco com treino próprio: o exercício acontece AQUI, não em outra aba.
+      // `treino` pode ser um nome só ou uma lista: nas rotinas curtas o mesmo
+      // bloco carrega as duas mãos, porque praticar as duas TODO DIA é o
+      // objetivo — e num dia de 20 minutos não existe bloco separado para cada.
+      const treinosDoBloco = [];
+      const doDia = b.treino ? treinoDoDia(hojeISO()) : null;
+      const partes = doDia ? [].concat(b.treino).map((k) => doDia[k]).filter(Boolean) : [];
+      const ex = (!partes.length && b.tipos) ? exercicioDoDia(b, { registro: regExerc, diaISO: hojeISO(), excluir: jaEscolhidos }) : null;
+      if (partes.length) {
+        // Os treinos entram no BLOCO, não na coluna do texto. O bloco é uma
+        // linha de três colunas (minutos · texto · caixa de seleção), e em
+        // 320px sobram 190px para o texto — medido. A tablatura e os botões
+        // não cabem ali: "Ouvir o padrão" quebrava dentro do próprio botão.
+        // Com flex-wrap no bloco, o treino desce para uma linha só dele, com
+        // a largura inteira.
+        partes.forEach((p) => treinosDoBloco.push(montarTreino(p, regExerc)));
+      } else if (ex) {
         jaEscolhidos.push(ex.id);
         corpo.append(el('span', 'cartao-desc hoje-ex', 'Hoje: ' + ex.nome + ' · ' + ex.minutos
           + ' min · ' + ex.dificuldade + '. Escolhido no rodízio, entre os que você menos praticou.'));
@@ -143,6 +323,9 @@ export function montar(raiz, ir) {
       const alvo = el('label', 'cx-alvo');
       alvo.append(cx);
       caixa.append(alvo);
+      // Depois da caixa de seleção: com flex-wrap, cada treino cai numa linha
+      // própria, ocupando o bloco inteiro.
+      treinosDoBloco.forEach((t) => caixa.append(t));
       sec1.append(caixa);
     });
     tela.append(sec1);
@@ -351,5 +534,5 @@ export function montar(raiz, ir) {
   }
 
   desenhar();
-  return () => { encerrada = true; parar(); };
+  return () => { encerrada = true; parar(); tocador.fechar(); };
 }
