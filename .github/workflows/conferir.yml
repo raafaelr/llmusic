@@ -35,6 +35,14 @@ jobs:
       - name: Currículo está íntegro
         run: node scripts/validar-curso.mjs
 
+      # O conferidor de contraste abre o app num navegador de verdade: a
+      # versão antiga lia só os tokens do CSS e aprovou por meses um texto a
+      # 3,92:1, porque o par que falhava não estava na lista escrita à mão.
+      # Opacidade de um elemento pai, e qual fundo está atrás de qual texto,
+      # só existem depois que a página monta.
+      - name: Instalar o navegador para medir contraste
+        run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+
       - name: Contraste em dia nos dois temas
         run: node scripts/conferir-contraste.mjs
 

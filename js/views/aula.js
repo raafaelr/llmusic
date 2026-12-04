@@ -281,7 +281,10 @@ export function montar(raiz, ir, arg) {
     function aoRolar() {
       const alto = document.documentElement.scrollHeight - window.innerHeight;
       const pct = alto > 0 ? Math.min(100, Math.max(0, (window.scrollY / alto) * 100)) : 0;
-      trilhoCheio.style.width = pct.toFixed(1) + '%';
+      // Este roda a cada evento de rolagem. Era `width`, que recalculava o
+      // layout da página inteira justamente enquanto se rola — o pior
+      // momento possível. scaleX não toca no layout.
+      trilhoCheio.style.setProperty('--p', (pct / 100).toFixed(4));
     }
     window.addEventListener('scroll', aoRolar, { passive: true });
     limpezas.push(() => window.removeEventListener('scroll', aoRolar));

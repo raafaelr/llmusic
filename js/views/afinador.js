@@ -114,7 +114,10 @@ export function montar(raiz, ir) {
     nota.textContent = '–';
     nota.className = 'nota-grande';
     detalhe.textContent = motor.ouvindo ? 'Toque uma corda' : 'Ligue o microfone ou toque uma corda para ouvir';
-    ponteiro.style.left = '50%';
+    // --desv é o desvio em relação ao centro, em % da largura do medidor.
+    // Era style.left; virou transform para não recalcular layout a cada
+    // quadro (ver a nota em .ponteiro, no css).
+    ponteiro.style.setProperty('--desv', '0%');
     ponteiro.className = 'ponteiro';
     dica.textContent = '';
     [...cordas.children].forEach((b) => b.classList.remove('detectada'));
@@ -148,7 +151,7 @@ export function montar(raiz, ir) {
     nota.className = 'nota-grande ' + estado;
     detalhe.textContent = n.pt + n.oitava + ' (' + n.en + n.oitava + ') · ' + freq.toFixed(1).replace('.', ',') + ' Hz · ' +
       (cents >= 0 ? '+' : '−') + Math.abs(cents).toFixed(0) + ' cents';
-    ponteiro.style.left = (50 + c) + '%';
+    ponteiro.style.setProperty('--desv', c + '%');
     ponteiro.className = 'ponteiro ' + estado;
     dica.textContent = estado === 'certo' ? '✓ Afinada!' : cents > 0 ? 'Muito aguda: afrouxe' : 'Muito grave: aperte';
   }

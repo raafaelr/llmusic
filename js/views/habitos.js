@@ -101,7 +101,9 @@ export function montar(raiz, ir) {
     seqNum.textContent = seqAtual;
     seqRot.textContent = seqAtual === 1 ? 'dia seguido' : 'dias seguidos';
     const segHoje = pratica[hoje] || 0;
-    hojeFill.style.width = Math.min(100, (segHoje / (meta * 60)) * 100) + '%';
+    // --p é a fração preenchida (0 a 1): a barra enche por scaleX, não por
+    // largura, para não recalcular layout a cada quadro da animação.
+    hojeFill.style.setProperty('--p', Math.min(1, segHoje / (meta * 60)).toFixed(4));
     hojeTxt.textContent = segHoje >= meta * 60 ? '✓ Meta de hoje batida (' + minutosTexto(segHoje) + ')' : 'Hoje: ' + minutosTexto(segHoje) + ' de ' + meta + ' min';
     stats.textContent = 'Melhor sequência: ' + melhorSequencia(pratica, meta) + ' · Últimos 7 dias: ' + minutosTexto(semana(pratica, hoje)) + ' · Total: ' + minutosTexto(totalSegundos(pratica));
     chipsMeta.innerHTML = '';

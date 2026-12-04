@@ -96,6 +96,21 @@ export function montar(raiz, ir) {
 
   // Painel de explicação de símbolo. Fica logo embaixo da tablatura, para a
   // resposta aparecer perto de onde se tocou.
+  // Os símbolos da peça como botões de verdade.
+  //
+  // Por que isto existe: tocar no símbolo desenhado não funciona no celular.
+  // Medido — a tablatura renderiza a 28% do tamanho de projeto numa tela de
+  // 320px, então um número da tab fica com 3px e a bolinha da haste com 2px.
+  // Nem o zoom de 2× salva: vira 4px, contra os 44px que um dedo precisa.
+  // Botão que ninguém acerta é botão sem função, e isso aqui não se faz.
+  // Então os símbolos que esta peça realmente usa aparecem como chips de
+  // 44px, abrindo a mesma explicação. O toque no desenho continua valendo
+  // para quem usa mouse ou caneta, e o teclado também.
+  const gSimbolos = el('div', 'grupo');
+  gSimbolos.hidden = true;
+  const chipsSimbolos = el('div', 'chips');
+  gSimbolos.append(el('h2', 'rotulo-grupo', 'O que é cada símbolo'), chipsSimbolos);
+
   const explica = el('div', 'simbolo-explica');
   explica.hidden = true;
   const expTit = el('h2', 'rotulo-grupo', '');
@@ -163,7 +178,7 @@ export function montar(raiz, ir) {
 
   barra.append(linhaPlay, gVel, gOpc, gZoom, gVol);
 
-  tela.append(topo, gPeca, cab, rolagem, explica, barra, status, gTrechos, gNotas);
+  tela.append(topo, gPeca, cab, rolagem, gSimbolos, explica, barra, status, gTrechos, gNotas);
   raiz.append(tela);
 
   // ---------- desenho da tablatura ----------
@@ -242,21 +257,36 @@ export function montar(raiz, ir) {
   // Liga a explicação a cada símbolo depois do desenho, numa passada só, em
   // vez de espalhar o mesmo gancho por oito pontos do código de desenho.
   function ligarSimbolos() {
+    const presentes = new Set();
     Object.keys(SIMBOLOS).forEach((classe) => {
       svg.querySelectorAll('.' + classe).forEach((n) => {
         // A classe "dedo" serve a duas coisas no desenho: a letra do dedo e a
         // palavra "pausa". O texto desfaz o empate.
         const termo = (classe === 'dedo' && n.textContent.trim() === 'pausa') ? 'Pausa' : SIMBOLOS[classe];
+        presentes.add(termo);
+        // O glifo continua clicável (serve de atalho para mouse e caneta),
+        // mas NÃO entra mais na ordem de tabulação nem se anuncia como
+        // botão: eram centenas de alvos de 2 a 5px, e passar por todos no
+        // teclado para chegar ao fim da página era castigo. Quem usa
+        // teclado, leitor de tela ou dedo tem os chips acima, que são
+        // botões de verdade com a mesma explicação. É também o que a WCAG
+        // 2.5.8 permite: alvo pequeno vale se existir um controle
+        // equivalente de tamanho adequado.
         n.classList.add('tem-explica');
-        n.setAttribute('tabindex', '0');
-        n.setAttribute('role', 'button');
-        n.setAttribute('aria-label', 'O que é isto: ' + termo);
         n.onclick = (ev) => { ev.stopPropagation(); explicar(termo); };
-        n.onkeydown = (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); explicar(termo); }
-        };
       });
     });
+
+    // Só os símbolos desta peça, e só os que têm verbete no glossário:
+    // oferecer explicação que não existe seria pior do que não oferecer.
+    const termos = [...presentes].filter((t) => GLOSSARIO.some((g) => g.termo === t)).sort();
+    chipsSimbolos.innerHTML = '';
+    termos.forEach((t) => {
+      const b = el('button', 'chip sm', t);
+      b.onclick = () => explicar(t);
+      chipsSimbolos.append(b);
+    });
+    gSimbolos.hidden = !termos.length;
   }
   function explicar(termo) {
     const v = GLOSSARIO.find((g) => g.termo === termo);

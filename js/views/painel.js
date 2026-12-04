@@ -15,7 +15,9 @@ function el(tag, classe, texto) {
 function barra(pct) {
   const b = el('div', 'barra-prog');
   const f = el('div', 'barra-prog-fill');
-  f.style.width = Math.max(2, pct) + '%';
+  // --p: fração de 0 a 1. O mínimo de 2% é para a barra zerada ainda mostrar
+  // de que cor ela é. Enche por scaleX, não por largura (ver o css).
+  f.style.setProperty('--p', (Math.max(2, pct) / 100).toFixed(4));
   b.append(f);
   return b;
 }

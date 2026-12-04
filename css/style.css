@@ -82,6 +82,28 @@
   --pt-certo: #7FBF95; --pt-errado: #DD8A72;  --pt-quase: #E8C87A;
   --pt-rotulo: #292D2A;
 
+  /* ---- Cores de material: não seguem o tema, de propósito ----------------
+     Tecla de piano é branca e preta com a luz acesa ou apagada. Papel de PDF
+     é branco. As cinco formas do CAGED têm cor fixa para que a mesma forma
+     seja sempre a mesma cor em qualquer tela. Estavam escritas soltas no
+     meio do arquivo, contra o que o cabeçalho aqui em cima promete — e
+     cor solta é cor que ninguém acha na hora de consertar contraste.
+     As três últimas são superfícies que já são escuras NOS DOIS TEMAS
+     (a gaveta do menu, a barra do Modo Estudo, o saguão), então o que vai
+     por cima delas é claro sempre. Guardadas como três números para poder
+     usar com transparência: rgb(var(--sobre-escuro) / .08). */
+  --tecla-branca: #FBF7EF;
+  --tecla-preta:  #241D18;
+  --tecla-borda:  #3A2F27;
+  --caged-c: #4C9BE8; --caged-a: #E86F9A; --caged-g: #7BC86C;
+  --caged-e: #B58CF0; --caged-d: #E8A24C;
+  --papel-branco: #FFFFFF;
+  --cinza-impresso: #888888;     /* só na impressão, que não tem tema */
+  --saguao-fim: #1C3029;         /* fim do gradiente do saguão */
+  --sobre-escuro: 243 239 227;   /* marfim, para camadas sobre o verde-floresta */
+  --veu-preto: 0 0 0;            /* véu atrás do menu */
+  --veu-verde: 18 23 20;         /* véu atrás da conferência de postura */
+
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px; --r-pill: 999px;
 
   /* ---- Transições (respeitam movimento reduzido mais abaixo) ---- */
@@ -130,7 +152,7 @@
     --sobre-acao: #F3EFE3;
     --madeira: #86583C;
     --ok: #2E6B47;
-    --ruim: #A65F45;
+    --ruim: #8E4A31;   /* terracota escurecido: o #A65F45 da paleta dava 3,92:1 sobre --superficie-2, e é a cor do aviso "APAGA TUDO" */
     --quase: #8A6B30;
     --sombra: 0 1px 2px rgba(41, 45, 42, 0.08), 0 8px 24px rgba(41, 45, 42, 0.07);
     --sombra-sutil: 0 1px 2px rgba(41, 45, 42, 0.07);
@@ -156,7 +178,7 @@
   --sobre-acao: #F3EFE3;
   --madeira: #86583C;
   --ok: #2E6B47;
-  --ruim: #A65F45;
+  --ruim: #8E4A31;   /* terracota escurecido: o #A65F45 da paleta dava 3,92:1 sobre --superficie-2, e é a cor do aviso "APAGA TUDO" */
   --quase: #8A6B30;
   --sombra: 0 1px 2px rgba(41, 45, 42, 0.08), 0 8px 24px rgba(41, 45, 42, 0.07);
   --sombra-sutil: 0 1px 2px rgba(41, 45, 42, 0.07);
@@ -170,6 +192,13 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* A página nunca escorrega de lado.
+   Já aconteceu aqui: um item de grid tem `min-width: auto` por padrão, e foi
+   isso que fez o braço do violão empurrar a página inteira. `clip` corta o
+   que passar sem criar barra de rolagem e sem virar contexto de rolagem — é
+   por isso que não é `hidden`, que quebraria `position: sticky` dentro.
+   Quem precisa rolar na horizontal pede por conta própria, com .rola-h. */
+html, body { overflow-x: clip; }
 body {
   margin: 0;
   background: var(--fundo);
@@ -195,7 +224,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--destaque); 
 
 /* ---------- Cartão: o componente mais reutilizado do app ---------- */
 .cartao {
-  text-align: left; background: var(--superficie); border: 1px solid var(--linha);
+  /* --linha-controle, e não --linha: o cartão é um <button>. A WCAG 1.4.11
+     pede 3:1 no contorno do que se opera, e a superfície do cartão contra o
+     fundo da página dá 1,03:1 — ou seja, sem a borda nada diz onde o botão
+     começa. Medido: era 1,29:1 no claro e 1,75:1 no escuro. */
+  text-align: left; background: var(--superficie); border: 1px solid var(--linha-controle);
   border-radius: var(--r-lg); padding: var(--e-4); min-height: 88px;
   display: flex; flex-direction: column; gap: var(--e-1);
   box-shadow: var(--sombra-sutil);
@@ -206,7 +239,16 @@ button.cartao:hover { border-color: var(--linha-forte); box-shadow: var(--sombra
 button.cartao:active { transform: translateY(1px); background: var(--superficie-2); }
 .cartao-nome { font-family: var(--fonte-titulo); font-size: var(--txt-lg); font-weight: 600; line-height: 1.15; }
 .cartao-desc { color: var(--suave); font-size: var(--txt-sm); line-height: 1.5; }
-.cartao.em-breve { opacity: 0.6; }
+/* Desabilitado NÃO é opacidade.
+   Opacidade compõe a cor do texto com o que está atrás e derruba o
+   contraste de tudo junto: o .botao-tap desabilitado ficava com rótulo a
+   2,56:1 e borda a 1,12:1. Pior, "apagado" é o mesmo visual de
+   "carregando", então não se sabe se é para esperar ou se não dá para
+   clicar. A WCAG isenta componente inativo do mínimo de contraste, mas quem
+   usa não é isento de precisar ler. Então o estado se diz com cor própria
+   (--suave é o token de texto apagado do projeto) e com o cursor. */
+.cartao.em-breve { color: var(--suave); border-style: dashed; cursor: not-allowed; }
+.cartao.em-breve .cartao-nome { color: var(--suave); }
 .selo {
   align-self: flex-start; margin-top: var(--e-1); font-size: var(--txt-xs); color: var(--destaque);
   border: 1px solid var(--linha); border-radius: var(--r-pill); padding: 2px 10px;
@@ -222,7 +264,7 @@ button.cartao:active { transform: translateY(1px); background: var(--superficie-
 .saguao {
   margin: calc(var(--e-4) * -1) calc(var(--e-4) * -1) var(--e-5);
   padding: var(--e-5) var(--e-4) var(--e-6);
-  background: linear-gradient(170deg, var(--vl-verde-floresta), #1C3029 70%);
+  background: linear-gradient(170deg, var(--vl-verde-floresta), var(--saguao-fim) 70%);
   color: var(--vl-marfim);
   border-bottom: 2px solid var(--destaque);
   position: relative; overflow: hidden;
@@ -236,7 +278,10 @@ button.cartao:active { transform: translateY(1px); background: var(--superficie-
 .saguao-marca { display: flex; align-items: center; gap: var(--e-3); }
 .saguao-marca img { border-radius: var(--r-md); }
 .saguao-nome { font-family: var(--fonte-titulo); font-size: var(--txt-xl); font-weight: 700; line-height: 1.05; }
-.saguao-sub { font-size: var(--txt-xs); color: var(--vl-verde-salvia); letter-spacing: 0.03em; }
+/* Cinza-papel, e não sálvia: o sálvia sobre o verde do saguão dava 3,77:1 a
+   12px, nos dois temas. É a linha que diz "para a Liz e a Lívia" — não é
+   lugar para texto que some. */
+.saguao-sub { font-size: var(--txt-xs); color: var(--vl-cinza-papel); letter-spacing: 0.03em; }
 .saguao-ola { margin-top: var(--e-4); font-family: var(--fonte-titulo); font-size: var(--txt-lg); color: var(--vl-marfim); }
 
 .marca { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
@@ -303,14 +348,18 @@ button.cartao:active { transform: translateY(1px); background: var(--superficie-
 .rotulo { text-align: center; color: var(--suave); font-size: 14px; margin-top: -8px; }
 .linha-botoes {
   display: grid;
-  /* auto-fit com minmax: três botões cabem lado a lado quando há espaço e
-     quebram em duas linhas num celular estreito, em vez de estourar 6px
-     para fora da tela. */
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  /* auto-fit com minmax: os botões cabem lado a lado quando há espaço e
+     quebram em mais linhas num celular estreito, em vez de estourar para
+     fora da tela.
+     O mínimo era 104px, e isso cabia três colunas em 360px — "Hábitos e
+     calendário" quebrava em TRÊS linhas dentro do botão. Com 140px cabem
+     duas colunas, e o rótulo mais comprido entra em duas linhas.
+     O min(100%, …) é para nunca pedir mais largura do que existe. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 8px;
 }
 .botao-passo {
-  background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-md);
+  background: var(--superficie); border: 1px solid var(--linha-controle); border-radius: var(--r-md);
   min-height: 56px; font-family: var(--mono); font-size: 20px; font-weight: 500;
 }
 .botao-passo:active { background: var(--superficie-2); }
@@ -327,7 +376,9 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .rotulo-grupo { font-size: 14px; font-weight: 600; color: var(--suave); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
-  background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-pill);
+  /* --linha-controle: o chip é um <button>, e a WCAG 1.4.11 pede 3:1 no
+     contorno do que se opera (era 1,29:1 no claro). */
+  background: var(--superficie); border: 1px solid var(--linha-controle); border-radius: var(--r-pill);
   min-height: 48px; padding: 0 var(--e-4); font-weight: 500;
   transition: border-color var(--t-rapida), background var(--t-rapida);
 }
@@ -336,6 +387,14 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .chip.sm { min-height: 44px; padding: 0 12px; font-size: 14px; }   /* 44 também no pequeno: .chip.sm vence .chip por especificidade */
 
 .acoes { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 4px; }
+/* Em tela estreita as duas colunas viram uma.
+   A proporção 1 : 1,4 deixava a coluna da esquerda com 116px em 320px, e
+   "Marcar tempo (tap)" quebrava em TRÊS linhas dentro do botão. Pior no
+   painel, onde a terceira ação caía numa coluna de 104px a 360px — ou seja,
+   ficava mais apertado numa tela maior. Medido nas duas larguras. */
+@media (max-width: 400px) {
+  .acoes, .acoes-caged { grid-template-columns: 1fr; }
+}
 .botao-sec {
   background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-md);
   min-height: 64px; font-weight: 600; padding: 0 var(--e-4);
@@ -397,14 +456,38 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .nota-detalhe { margin-top: 0; min-height: 1.45em; font-family: var(--mono); }
 .medidor { position: relative; height: 44px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-md); }
 .medidor-centro { position: absolute; left: calc(50% - 5%); width: 10%; top: 0; bottom: 0; background: color-mix(in srgb, var(--ok) 25%, transparent); border-left: 2px solid var(--ok); border-right: 2px solid var(--ok); }
-.ponteiro { position: absolute; top: 4px; bottom: 4px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--suave); transition: left 0.08s linear; }
-.ponteiro.certo { background: var(--ok); }
-.ponteiro.perto { background: var(--destaque); }
-.ponteiro.longe { background: var(--ruim); }
+/* O ponteiro anda por `transform`, não por `left`.
+   Animar `left` obriga o navegador a recalcular o layout a cada quadro — e
+   aqui são dezenas de quadros por segundo, enquanto se afina. No WebView do
+   Android isso engasga justamente quando a leitura precisa ser fluida.
+   `transform` é feito na GPU, sem tocar no layout.
+   O detalhe que faz funcionar: a porcentagem de `translateX` se refere à
+   largura do PRÓPRIO elemento, não à do pai. Então .ponteiro passa a ocupar
+   o medidor inteiro (left: 0; right: 0) e o traço visível é o ::before no
+   meio dele. Assim --desv: 12% desloca 12% do medidor, igual ao que o
+   `left: 62%` fazia antes. */
+.ponteiro {
+  position: absolute; top: 4px; bottom: 4px; left: 0; right: 0;
+  pointer-events: none;
+  transform: translateX(var(--desv, 0%));
+  transition: transform 0.08s linear;
+}
+.ponteiro::before {
+  content: ''; position: absolute; top: 0; bottom: 0;
+  left: 50%; width: 8px; margin-left: -4px;
+  border-radius: 4px; background: var(--suave);
+}
+.ponteiro.certo::before { background: var(--ok); }
+.ponteiro.perto::before { background: var(--destaque); }
+.ponteiro.longe::before { background: var(--ruim); }
 .escala { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--suave); margin-top: -8px; }
 .dica-afinar { min-height: 1.45em; }
 .cordas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.corda { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-md); min-height: 64px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+/* Em 320px as seis cordas ficavam com 43px — 1px abaixo do alvo mínimo de
+   44. A conta: 320 − 32 de margem − 5 vãos de 6px = 258, dividido por 6.
+   Com vão de 4px dá 44,7px. Um pixel decide se o dedo acerta a corda certa. */
+@media (max-width: 400px) { .cordas { gap: 4px; } }
+.corda { background: var(--superficie); border: 1px solid var(--linha-controle); border-radius: var(--r-md); min-height: 64px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
 .corda-num { font-size: 11px; color: var(--suave); }
 .corda-nome { font-size: 18px; font-weight: 700; }
 .corda-oit { font-size: 11px; color: var(--suave); }
@@ -612,7 +695,12 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .sequencia { text-align: center; }
 .seq-num { font-family: var(--mono); font-size: 72px; font-weight: 600; line-height: 1; color: var(--destaque); }
 .barra-meta { height: 14px; background: var(--superficie-2); border-radius: var(--r-pill); overflow: hidden; }
-.barra-meta-fill { display: block; height: 100%; width: 0; background: var(--ok); transition: width 0.3s; }
+/* Enche por scaleX, não por width: animar largura recalcula o layout a cada
+   quadro. O arredondamento vem do pai, que já tem overflow: hidden — se o
+   preenchimento tivesse raio próprio, o scaleX esmagaria o canto. --p é a
+   fração preenchida, de 0 a 1. */
+.barra-meta-fill { display: block; height: 100%; width: 100%; background: var(--ok);
+  transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform 0.3s; }
 .texto-hoje { text-align: center; }
 .stats { color: var(--suave); font-size: 14px; text-align: center; }
 .nav-mes { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; }
@@ -625,7 +713,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .cal-dia.nivel3 { background: var(--ok); color: var(--fundo); font-weight: 700; }
 .cal-dia.hoje { outline: 2px solid var(--destaque); outline-offset: 1px; }
 .linha-lembrete { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.campo-hora { min-height: 44px; border-radius: var(--r-md); border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); font: inherit; font-family: var(--mono); padding: 0 12px; }
+.campo-hora { min-height: 44px; border-radius: var(--r-md); border: 1px solid var(--linha-controle); background: var(--superficie); color: var(--texto); font: inherit; font-family: var(--mono); padding: 0 12px; }
 .pacotes { display: flex; flex-direction: column; gap: 12px; }
 .lista-pacotes { display: flex; flex-direction: column; gap: 8px; }
 .pacote { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
@@ -653,8 +741,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 /* ---------- CAGED ---------- */
 .caged { display: grid; gap: 10px; grid-template-columns: 1fr; }
 .info-caged { font-size: 17px; font-weight: 600; min-height: 2.6em; }
-.ponto.f-C { fill: #4C9BE8; } .ponto.f-A { fill: #E86F9A; } .ponto.f-G { fill: #7BC86C; }
-.ponto.f-E { fill: #B58CF0; } .ponto.f-D { fill: #E8A24C; }
+.ponto.f-C { fill: var(--caged-c); } .ponto.f-A { fill: var(--caged-a); } .ponto.f-G { fill: var(--caged-g); }
+.ponto.f-E { fill: var(--caged-e); } .ponto.f-D { fill: var(--caged-d); }
 .ponto.neutro { fill: var(--pt-neutro); }
 .ponto.fraco { opacity: 0.35; }
 /* A raiz precisa de preenchimento: só com o anel, o rótulo escuro caía
@@ -733,7 +821,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .ritmo-ev.miss .haste, .ritmo-ev.miss .viga-grossa, .ritmo-ev.miss .bandeira { stroke: var(--ruim); }
 .contagem { text-align: center; font-family: var(--mono); font-size: 40px; font-weight: 700; color: var(--destaque); min-height: 1.2em; line-height: 1.1; }
 .botao-tap { min-height: 120px; border-radius: var(--r-xl); border: 3px solid var(--destaque); background: var(--superficie); color: var(--texto); font-size: 22px; font-weight: 800; touch-action: manipulation; user-select: none; }
-.botao-tap:disabled { opacity: 0.45; border-color: var(--linha); }
+.botao-tap:disabled { color: var(--suave); border-color: var(--linha-controle); border-style: dashed; cursor: not-allowed; }
 .botao-tap.batido { background: var(--destaque); color: var(--sobre-destaque); }
 @media (orientation: landscape) and (max-height: 460px) {
   .ritmo { gap: 2px; }
@@ -773,14 +861,14 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 /* ---- Importar tablatura ---- */
 .importar { display: flex; flex-direction: column; gap: 12px; }
 .importar .coluna { display: flex; flex-direction: column; gap: 10px; }
-.area-tab { width: 100%; font-family: var(--mono); font-size: 13px; line-height: 1.25; background: var(--superficie); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--r-sm); padding: 10px; white-space: pre; overflow: auto; }
+.area-tab { width: 100%; font-family: var(--mono); font-size: 13px; line-height: 1.25; background: var(--superficie); color: var(--texto); border: 1px solid var(--linha-controle); border-radius: var(--r-sm); padding: 10px; white-space: pre; overflow: auto; }
 .form-revisao { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-revisao .campo { display: flex; flex-direction: column; gap: 4px; }
 .form-revisao input, .form-revisao select { min-height: 44px; font-size: 16px; background: var(--superficie); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--r-sm); padding: 0 10px; }
 .rot-campo { font-size: 13px; color: var(--suave); }
 .avisos { padding-left: 20px; color: var(--quase); font-size: 14px; line-height: 1.4; }
 .imagens-pdf { display: flex; flex-direction: column; gap: 8px; max-height: 45vh; overflow: auto; }
-.pagina-pdf { width: 100%; height: auto; background: #fff; border-radius: 6px; }
+.pagina-pdf { width: 100%; height: auto; background: var(--papel-branco); border-radius: 6px; }
 .acoes-cartao { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 420px) { .form-revisao { grid-template-columns: 1fr; } }
 
@@ -788,17 +876,17 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .config-linha { display: flex; gap: var(--e-3); align-items: flex-start; padding: var(--e-3); border: 1px solid var(--linha); border-radius: var(--r-md); background: var(--superficie); }
 .config-linha input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; flex: 0 0 auto; }
 .config-linha > div { display: flex; flex-direction: column; gap: 2px; }
-.menu-veu { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .2s; }
+.menu-veu { position: fixed; inset: 0; z-index: 50; background: rgb(var(--veu-preto) / .5); opacity: 0; transition: opacity .2s; }
 .menu-veu.aberta { opacity: 1; }
 .menu-gaveta { position: fixed; top: 0; bottom: 0; left: 0; z-index: 60; width: min(80vw, 300px); background: var(--vl-verde-floresta); color: var(--vl-marfim); border-right: 1px solid var(--destaque); transform: translateX(-100%); transition: transform .2s ease; overflow-y: auto; padding: 12px 10px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 2px; }
 .menu-gaveta.aberta { transform: none; }
-.menu-cab { display: flex; align-items: center; gap: 10px; padding: 4px 4px 10px; border-bottom: 1px solid rgba(180, 147, 88, 0.3); margin-bottom: 4px; }
+.menu-cab { display: flex; align-items: center; gap: 10px; padding: 4px 4px 10px; border-bottom: 1px solid color-mix(in srgb, var(--vl-dourado) 30%, transparent); margin-bottom: 4px; }
 .menu-nome { font-family: var(--fonte-titulo); font-size: 24px; font-weight: 700; flex: 1; color: var(--vl-marfim); }
 .menu-fechar { min-height: 44px; padding: 0 10px; background: none; border: 0; color: var(--vl-dourado); font-size: 15px; font-weight: 600; }
 .menu-grupo { margin: 14px 8px 2px; font-family: var(--fonte); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--vl-verde-salvia); }
 .menu-item { min-height: 48px; text-align: left; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: none; color: var(--vl-marfim); font-size: 17px; transition: background var(--t-rapida); }
-.menu-item:hover { background: rgba(243, 239, 227, 0.08); }
-.menu-item:active { background: rgba(243, 239, 227, 0.14); }
+.menu-item:hover { background: rgb(var(--sobre-escuro) / 0.08); }
+.menu-item:active { background: rgb(var(--sobre-escuro) / 0.14); }
 .menu-item[aria-current="page"] { background: var(--vl-verde-musical); color: var(--vl-marfim); font-weight: 600; box-shadow: inset 3px 0 0 var(--vl-dourado); }
 /* Barra de erro (js/main.js). Fica no topo, acima de tudo, e não sai sozinha:
    um erro que desaparece em dois segundos é um erro que ninguém consegue
@@ -961,14 +1049,14 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 /* ---------- Teclado e ciclo das quintas ---------- */
 .diag-teclado, .diag-ciclo { width: 100%; height: auto; display: block; background: var(--superficie); border-radius: var(--r-md); }
 .diag-ciclo { max-width: 420px; margin: 0 auto; }
-.tec-branca { fill: #FBF7EF; stroke: #3a2f27; stroke-width: 2; }
-.tec-preta { fill: #241d18; stroke: #3a2f27; stroke-width: 2; }
+.tec-branca { fill: var(--tecla-branca); stroke: var(--tecla-borda); stroke-width: 2; }
+.tec-preta { fill: var(--tecla-preta); stroke: var(--tecla-borda); stroke-width: 2; }
 .tec-branca.acesa { fill: var(--destaque); }
 .tec-preta.acesa { fill: var(--destaque); }
 .tec-branca.acesa.raiz, .tec-preta.acesa.raiz { fill: var(--ok); }
-.tec-rotulo { fill: #241d18; font-size: 18px; font-weight: 800; }
-.tec-rotulo-p { fill: #FBF7EF; font-size: 14px; font-weight: 800; }
-.tec-preta.acesa + .tec-rotulo-p { fill: #241d18; }
+.tec-rotulo { fill: var(--tecla-preta); font-size: 18px; font-weight: 800; }
+.tec-rotulo-p { fill: var(--tecla-branca); font-size: 14px; font-weight: 800; }
+.tec-preta.acesa + .tec-rotulo-p { fill: var(--tecla-preta); }
 .tec-nome { fill: var(--suave); font-size: 15px; }
 .tec-laco { fill: none; stroke: var(--destaque); stroke-width: 3; }
 .tec-aviso { fill: var(--destaque); font-size: 15px; font-weight: 700; }
@@ -984,7 +1072,8 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 
 /* ========== Curso: grade curricular, aula e painel ========== */
 .barra-prog { height: 8px; border-radius: 99px; background: var(--superficie-2); overflow: hidden; margin: 8px 0; }
-.barra-prog-fill { height: 100%; background: var(--destaque); border-radius: 99px; transition: width .3s; }
+.barra-prog-fill { height: 100%; width: 100%; background: var(--destaque);
+  transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform .3s; }
 
 .cartao-destaque { border-color: var(--destaque); background: linear-gradient(180deg, var(--superficie-2), var(--superficie)); }
 
@@ -1119,7 +1208,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .prog-cab { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
 .prog-nome { font-weight: 600; }
 .prog-val { color: var(--suave); font-size: 13px; }
-.rec-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 8px; text-align: left; }
+.rec-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; background: var(--superficie); border: 1px solid var(--linha-controle); border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 8px; text-align: left; }
 .rec-item:hover { border-color: var(--destaque); }
 .rec-tit { font-weight: 600; }
 .rec-mot { font-size: 12.5px; color: var(--suave); }
@@ -1131,9 +1220,13 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .aud-legenda { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .aud-selo { font-size: 11.5px; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
 .aud-selo.est-planejado { background: var(--superficie-2); color: var(--suave); }
-.aud-selo.est-desenvolvimento { background: var(--quase); color: #1B1512; }
+/* O texto do selo tem de seguir o tema, porque o fundo segue: --quase e
+   --ok são claros no tema escuro e escuros no tema claro. Um #1B1512 fixo
+   dava 3,64:1 e 2,85:1 no tema claro. --sobre-destaque é o token que já
+   acompanha essa inversão. */
+.aud-selo.est-desenvolvimento { background: var(--quase); color: var(--sobre-destaque); }
 .aud-selo.est-implementado { background: var(--destaque); color: var(--sobre-destaque); }
-.aud-selo.est-validado { background: var(--ok); color: #1B1512; }
+.aud-selo.est-validado { background: var(--ok); color: var(--sobre-destaque); }
 .aud-lista { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
 .aud-item { display: flex; gap: 10px; align-items: flex-start; }
 .aud-texto { display: flex; flex-direction: column; min-width: 0; }
@@ -1255,6 +1348,9 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
   background: repeating-linear-gradient(
     to bottom,
     transparent 0 2px, var(--linha-forte) 2px 3px, transparent 3px 5px);
+  /* O #000 aqui NÃO é cor: numa máscara, o que conta é só a opacidade, e
+     preto opaco quer dizer "mostra". Trocar por token não faria sentido e
+     mudar para outra cor não mudaria nada na tela. */
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
 }
@@ -1338,18 +1434,22 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
 .estudo-bt {
   min-width: 52px; min-height: 52px;
   padding: 0 var(--e-3);
-  border: 1px solid rgba(243, 239, 227, 0.28);
+  border: 1px solid rgb(var(--sobre-escuro) / 0.28);
   border-radius: var(--r-md);
-  background: rgba(243, 239, 227, 0.08);
+  background: rgb(var(--sobre-escuro) / 0.08);
   color: var(--vl-marfim);
   font: 600 var(--txt-lg) / 1 var(--fonte);
   cursor: pointer;
   transition: background var(--t-rapida);
 }
 .estudo-bt.sm { min-width: 44px; font-size: var(--txt-md); }
-.estudo-bt:hover:not(:disabled) { background: rgba(243, 239, 227, 0.18); }
+.estudo-bt:hover:not(:disabled) { background: rgb(var(--sobre-escuro) / 0.18); }
 .estudo-bt:focus-visible { outline: 2px solid var(--vl-dourado); outline-offset: 2px; }
-.estudo-bt:disabled { opacity: 0.32; cursor: default; }
+/* A barra do Modo Estudo é sempre verde-floresta, nos dois temas, então o
+   apagado aqui é o sálvia da paleta — não opacidade (ver nota em
+   .cartao.em-breve). A 0.32 de opacidade o rótulo era ilegível justamente
+   com o violão na mão, que é quando esta barra existe. */
+.estudo-bt:disabled { color: var(--vl-verde-salvia); border-style: dashed; cursor: not-allowed; }
 .estudo-metro.ligado { background: var(--vl-dourado); color: var(--vl-grafite); border-color: var(--vl-dourado); }
 .estudo-sair { font-size: var(--txt-sm); }
 
@@ -1438,7 +1538,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--destaque); ba
   position: fixed; inset: 0; z-index: 80;
   display: flex; align-items: center; justify-content: center;
   padding: var(--e-4);
-  background: rgba(18, 23, 20, 0.72);
+  background: rgb(var(--veu-verde) / .72);
   backdrop-filter: blur(2px);
 }
 .postura-caixa, .espelho-caixa {
@@ -1538,7 +1638,10 @@ a.botao-sec { text-decoration: none; text-align: center; }
   line-height: 1.5;
 }
 .hab-tempo.vencido { color: var(--destaque); font-weight: 600; }
-.selo-medido { border-color: var(--acao); color: var(--acao); }
+/* --ok no lugar de --acao: o verde de ação é feito para ser FUNDO de botão,
+   não texto. Como texto sobre --superficie-2 ele dava 3,30:1 no tema
+   escuro. --ok é o verde pensado para texto. */
+.selo-medido { border-color: var(--ok); color: var(--ok); }
 .selo-auto { border-color: var(--madeira); color: var(--madeira); }
 .hab-graus { margin-top: var(--e-3); }
 .hab-graus .chip { font-size: var(--txt-xs); }
@@ -1745,7 +1848,7 @@ summary { padding-block: 13px; cursor: pointer; }
      floresta dá 3,93 — serve para um ícone (3:1), não para um rótulo de 10px
      (4,5). Então o dourado fica no ícone e no filete, e o texto em marfim,
      que dá 9,90. Medido com scripts/conferir-contraste.mjs. */
-  .regua-bt.ativo { color: var(--vl-marfim); background: rgba(243, 239, 227, 0.1); }
+  .regua-bt.ativo { color: var(--vl-marfim); background: rgb(var(--sobre-escuro) / 0.1); }
   .regua-bt.ativo .ic-t { color: var(--vl-dourado); }
   .regua-bt.ativo { box-shadow: inset 0 2px 0 var(--vl-dourado); }
   .regua-txt {
@@ -1769,8 +1872,8 @@ summary { padding-block: 13px; cursor: pointer; }
     border-right: 1px solid var(--linha-controle);
   }
   .regua-bt { width: 44px; height: 44px; border-radius: var(--r-md); font-size: 20px; line-height: 1; }
-  .regua-bt:hover { background: rgba(243, 239, 227, 0.12); color: var(--vl-marfim); }
-  .regua-bt.ativo { background: rgba(243, 239, 227, 0.16); }
+  .regua-bt:hover { background: rgb(var(--sobre-escuro) / 0.12); color: var(--vl-marfim); }
+  .regua-bt.ativo { background: rgb(var(--sobre-escuro) / 0.16); }
   .regua-txt { display: none; }
   .regua-fixar { margin-top: auto; font-size: 17px; }
   .regua-fixar.ativo { color: var(--vl-dourado); }
@@ -1857,7 +1960,8 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
   position: sticky; top: 0; z-index: 30;
   height: 3px; background: var(--linha); margin: calc(var(--e-4) * -1) calc(var(--e-4) * -1) 0;
 }
-.aula-trilho i { display: block; height: 100%; background: var(--destaque); width: 0; transition: width var(--t-media); }
+.aula-trilho i { display: block; height: 100%; background: var(--destaque); width: 100%;
+  transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform var(--t-media); }
 .aula-corpo { font-size: var(--txt-md); line-height: 1.68; max-width: 64ch; }
 .aula-corpo p { margin-bottom: var(--e-4); }
 
@@ -1894,6 +1998,10 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
   color: var(--vl-marfim);
   cursor: pointer;
 }
+/* Estas oito ficam aqui, e não no bloco de tokens lá em cima, de propósito:
+   são uma rampa, e rampa só se entende vendo os oito valores em sequência.
+   Separá-las em oito tokens soltos esconderia que o verde escurece de I a
+   VIII. São misturas de verde-musical e verde-floresta, sem verde novo. */
 .capa-n1 { --capa: #496D5B; } .capa-n2 { --capa: #446656; }
 .capa-n3 { --capa: #3F6050; } .capa-n4 { --capa: #3A594B; }
 .capa-n5 { --capa: #355345; } .capa-n6 { --capa: #304C40; }
@@ -1903,11 +2011,21 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
   line-height: .9; color: var(--vl-marfim);
 }
 .capa-titulo { font-family: var(--fonte-titulo); font-size: var(--txt-lg); font-weight: 600; line-height: 1.1; color: var(--vl-marfim); }
-.capa-obj { font-size: var(--txt-xs); color: var(--vl-cinza-papel); }
-.capa-conta { font-size: var(--txt-xs); color: var(--vl-cinza-papel); font-variant-numeric: tabular-nums; }
-.capa-trilho { height: 4px; border-radius: 2px; background: rgba(243, 239, 227, 0.25); overflow: hidden; margin-top: var(--e-2); }
+/* Marfim, e não cinza-papel: o cinza dava 3,92:1 sobre a capa do nível 1,
+   abaixo do mínimo de 4,5 para texto de 12px. A hierarquia entre o título e
+   estas duas linhas já vem do tamanho (22px contra 12px) e do peso, então a
+   diferença de cor não estava carregando informação — só custando leitura. */
+.capa-obj { font-size: var(--txt-xs); color: var(--vl-marfim); }
+.capa-conta { font-size: var(--txt-xs); color: var(--vl-marfim); font-variant-numeric: tabular-nums; }
+.capa-trilho { height: 4px; border-radius: 2px; background: rgb(var(--sobre-escuro) / 0.25); overflow: hidden; margin-top: var(--e-2); }
 .capa-trilho i { display: block; height: 100%; background: var(--vl-marfim); }
-.capa-nivel.futuro { opacity: .72; }
+/* "Conteúdo em preparação" se diz com a borda tracejada e com as palavras
+   que já estão escritas no cartão — não com opacidade. A .72 derrubava o
+   contraste do cartão inteiro: medido, dava de 3,08:1 (nível 1, tema
+   escuro) a 2,48:1 (nível 1, tema claro), nos oito níveis e nos dois temas.
+   Hoje todos os oito níveis estão prontos, então isto era um defeito
+   adormecido: ele acordaria no dia em que um nível novo entrasse. */
+.capa-nivel.futuro { border-style: dashed; border-color: var(--vl-verde-salvia); }
 
 /* ---- a estante: as oito lombadas, com o progresso em dourado ---- */
 .estante { display: flex; gap: var(--e-2); overflow-x: auto; padding-bottom: var(--e-2); }
@@ -1916,7 +2034,7 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
   flex: 0 0 auto; width: 44px; min-height: 64px;
   display: flex; align-items: center; justify-content: center;
   padding: var(--e-2) 0;
-  border: 1px solid var(--linha); border-radius: var(--r-sm);
+  border: 1px solid var(--linha-controle); border-radius: var(--r-sm);
   background: var(--superficie); color: var(--suave);
   font-family: var(--fonte-titulo); font-size: var(--txt-md); font-weight: 600;
   cursor: pointer;
@@ -1943,7 +2061,14 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
 /* A retomada deixou de ser um cartão: a capa do nível já é o objeto da tela,
    e uma moldura dourada em volta de uma capa é caixa dentro de caixa. Sobra
    o rótulo, a capa e o que se faz com ela. */
-.retomar.cartao { border: 0; background: none; padding: 0; }
+/* O overflow precisa voltar a visible junto com o resto.
+   .cartao tem overflow: hidden para conter os cantos arredondados e o fio
+   dourado do ::before. Aqui a moldura, o fundo e o ::before saem, mas o
+   corte ficava — e com padding 0 a borda de corte cai exatamente onde o
+   texto começa. O "C" de "Continuar de onde parei" perdia o antisserrilhado
+   da esquerda e aparecia fatiado; letra reta, como o "A" de "A rotina de
+   hoje", não dava para notar. */
+.retomar.cartao { border: 0; background: none; padding: 0; overflow: visible; }
 .retomar.cartao-destaque::before { display: none; }
 
 /* Aviso de formato na obra do repertório: é informação que evita trabalho
@@ -1995,7 +2120,10 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
 .dic-chip-q, .dic-chip-n { display: flex; flex-direction: column; align-items: center; gap: 0;
   line-height: 1.15; padding: 6px 10px; }
 .dic-chip-cifra { font-weight: 800; }
-.dic-chip-nome { font-size: 10px; opacity: 0.85; }
+/* 12px e sem opacidade. A 10px com opacity 0.85 o nome por extenso do
+   acorde dava 3,83:1 — e é justamente a linha para quem ainda lê "Lá#"
+   mais rápido do que "A#", ou seja, quem mais precisa dela. */
+.dic-chip-nome { font-size: var(--txt-xs); }
 .grupo-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .grupo-linha .rotulo-grupo { margin: 0; }
 .dic-cab { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -2007,5 +2135,5 @@ button .ic-t, a .ic-t { margin-right: 0.1em; }
 @media print {
   .barra-menu, .dic-abas, .topo, .bloco-botoes, .grupo, .feedback, .menu-lateral { display: none !important; }
   .dic-folha { grid-template-columns: repeat(4, 1fr); }
-  .dic-cartao { border-color: #888; break-inside: avoid; }
+  .dic-cartao { border-color: var(--cinza-impresso); break-inside: avoid; }
 }
