@@ -197,5 +197,106 @@ if (!existsSync(PASTA)) {
   else console.log('  todas no cache offline');
 }
 
+// ===========================================================================
+// O NÍVEL QUE SAI DO ALTO-FALANTE
+//
+// Por que existe: o app ficou meses com o violão BAIXO. Medido depois:
+// −16 dBFS de pico, treze decibéis abaixo do que um app entrega, e o dono
+// reclamou que não dava volume nem no máximo do celular. Pior, o conjunto de
+// gravações vem com 28,7 dB de diferença entre a nota mais forte (−9,0 dBFS)
+// e a mais fraca (−37,7 dBFS), então as notas agudas desapareciam.
+//
+// Nível é coisa que ninguém nota no computador com fone e que estraga o app no
+// celular. Então mede-se, na cadeia INTEIRA e num navegador de verdade:
+// ganho → limitador → saída, igual ao que o aparelho recebe.
+//
+// Dois limites, e os dois importam:
+//   · nota solta entre −6 e −1 dBFS: abaixo some, acima não sobra espaço
+//   · NADA pode passar de 0 dBFS, nem acorde de cinco notas — passar é estalo
+console.log('\n--- NÍVEL NA SAÍDA (medido em navegador) ---');
+let chromium = null;
+try {
+  const req = (await import('node:module')).createRequire(import.meta.url);
+  ({ chromium } = req('playwright'));
+} catch { /* tratado abaixo */ }
+
+if (!chromium) {
+  erro('playwright não está instalado, e sem navegador não há como medir o nível de saída');
+} else {
+  const { createServer } = await import('node:http');
+  const { readFile } = await import('node:fs/promises');
+  const { join, extname } = await import('node:path');
+  const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+    '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ogg': 'audio/ogg' };
+  const sv = createServer(async (q, r) => {
+    const c = decodeURIComponent(q.url.split('?')[0]);
+    const f = join(RAIZ, c === '/' ? 'index.html' : c);
+    if (!f.startsWith(RAIZ)) { r.writeHead(403).end(); return; }
+    try { const d = await readFile(f); r.writeHead(200, { 'Content-Type': TIPOS[extname(f)] || 'application/octet-stream' }); r.end(d); }
+    catch { r.writeHead(404).end(); }
+  });
+  await new Promise((ok) => sv.listen(0, '127.0.0.1', ok));
+  const base = 'http://127.0.0.1:' + sv.address().port;
+
+  // Os números da cadeia saem do próprio js/curso/audio.js, lidos do arquivo:
+  // se alguém mudar o ganho lá, o teste mede o valor novo em vez de um valor
+  // copiado aqui que envelheceria em silêncio.
+  const fonteAudio = readFileSync(RAIZ + '/js/curso/audio.js', 'utf8');
+  const mGanho = /saida\.gain\.value = ([\d.]+);/.exec(fonteAudio);
+  const mTeto = /const N = \d+, T = ([\d.]+),/.exec(fonteAudio);
+  if (!mGanho || !mTeto) erro('não achei o ganho ou o teto do limitador em js/curso/audio.js — a cadeia mudou de forma?');
+  const ganho = mGanho ? Number(mGanho[1]) : 2.6;
+  const teto = mTeto ? Number(mTeto[1]) : 0.8;
+  console.log('  cadeia lida do código: ganho ' + ganho + '× · teto do limitador ' + teto);
+
+  const nav = await chromium.launch();
+  const pg = await (await nav.newContext()).newPage();
+  await pg.goto(base + '/index.html', { waitUntil: 'load' });
+  const medido = await pg.evaluate(async ([g, t]) => {
+    const V = await import('/js/violao.js');
+    const SR = 44100;
+    async function render(notas, volume) {
+      const ctx = new OfflineAudioContext(1, SR * 3, SR);
+      const saida = ctx.createGain(); saida.gain.value = g;
+      const lim = ctx.createWaveShaper();
+      const N = 2048, curva = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x);
+        curva[i] = Math.sign(x) * (a <= t ? a : t + (1 - t) * Math.tanh((a - t) / (1 - t)));
+      }
+      lim.curve = curva; lim.oversample = '4x';
+      saida.connect(lim); lim.connect(ctx.destination);
+      await V.precarregar(ctx, notas);
+      notas.forEach(([m, c]) => V.tocarNota(ctx, saida, m, 0.05, volume, c));
+      const x = (await ctx.startRendering()).getChannelData(0);
+      let p = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > p) p = v; }
+      return p;
+    }
+    return {
+      graveSolta: await render([[45, 5]], 0.5),
+      agudaSolta: await render([[76, 1]], 0.5),
+      acorde: await render([[48, 5], [52, 4], [55, 3], [60, 2], [64, 1]], 0.42),
+      bloco: await render([[48, 5], [55, 3], [60, 2], [64, 1]], 0.42)
+    };
+  }, [ganho, teto]);
+  await nav.close(); sv.close();
+
+  const dB = (v) => 20 * Math.log10(v || 1e-9);
+  for (const [nome, pico] of Object.entries(medido)) {
+    console.log('  ' + nome.padEnd(12) + dB(pico).toFixed(1).padStart(6) + ' dBFS');
+    if (pico > 1) erro(nome + ': estoura em ' + dB(pico).toFixed(1) + ' dBFS — vira estalo no alto-falante');
+  }
+  for (const nome of ['graveSolta', 'agudaSolta']) {
+    const d = dB(medido[nome]);
+    if (d < -6) erro(nome + ': ' + d.toFixed(1) + ' dBFS é baixo demais (mínimo −6) — foi assim que o violão ficou inaudível no celular');
+    if (d > -1) erro(nome + ': ' + d.toFixed(1) + ' dBFS não deixa espaço para acorde');
+  }
+  // E o espalhamento entre grave e agudo, que era de 28,7 dB no conjunto cru.
+  const espalha = Math.abs(dB(medido.graveSolta) - dB(medido.agudaSolta));
+  console.log('  diferença grave/agudo: ' + espalha.toFixed(1) + ' dB');
+  if (espalha > 6) erro('grave e agudo diferem ' + espalha.toFixed(1) + ' dB — o nivelamento das gravações não está funcionando');
+}
+
 console.log(`\nErros: ${erros} · Avisos: ${avisos}`);
 process.exit(erros ? 1 : 0);

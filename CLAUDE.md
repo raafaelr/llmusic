@@ -163,6 +163,18 @@ nos dois temas (`data-tema="claro"` / `"escuro"`) pega quase todo problema visua
   página inteira para o lado.
 - Aviso silencioso no CI é perigoso. Os passos de assinatura e de ícones **falham**
   de propósito em vez de só avisar.
+- **Nível de áudio é defeito invisível no computador.** O app ficou com o
+  violão a −16 dBFS de pico — treze decibéis abaixo do normal — e no celular
+  não dava volume nem no máximo. E o conjunto de gravações vem com 28,7 dB de
+  diferença entre a nota mais forte e a mais fraca, o que fazia os agudos
+  desaparecerem. Hoje: `normalizar()` em js/violao.js nivela cada gravação em
+  0,6 de pico ao decodificar (multiplicação em float, sem reencodar o
+  arquivo), o ganho da saída é 2,6× e um WaveShaper com teto em 0,8 segura o
+  pico. Compressor NÃO serve: o ataque mínimo dele é de milissegundos e o
+  ataque de uma corda é mais rápido — o pico passava antes da reação. A curva
+  é instantânea. `conferir-som.mjs` mede a cadeia inteira em navegador e falha
+  se a nota solta sair de −6..−1 dBFS, se algo passar de 0 dBFS, ou se grave e
+  agudo diferirem mais de 6 dB.
 - **Som: esperar a gravação antes de tocar.** O `sequencia()` disparava o
   carregamento sem esperar, "para não deixar silêncio depois do toque". O
   efeito real foi pior: o PRIMEIRO toque saía sintetizado, e quem aperta uma

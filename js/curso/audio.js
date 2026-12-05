@@ -24,11 +24,50 @@ export function criarTocador() {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       saida = ctx.createGain();
-      saida.gain.value = 0.9;
+      // VOLUME.
+      //
+      // Era 0.9, e com o volume de nota em 0.5 o pico que chegava no
+      // alto-falante era −16 dBFS — treze decibéis abaixo do que um app
+      // entrega. No celular, mesmo no volume máximo, o violão ficava baixo.
+      // Medido, não estimado.
+      //
+      // Agora as gravações são niveladas em 0,6 de pico (ver normalizar(), em
+      // js/violao.js) e esta etapa leva uma nota solta para −2,2 dBFS, medido
+      // na saída da cadeia inteira. Acima disso o limitador começaria a atuar
+      // sobre nota solta, e nota solta não deve ser comprimida.
+      saida.gain.value = 2.6;
+
+      // LIMITADOR, porque somar notas estoura.
+      //
+      // Um acorde de quatro notas simultâneas a 0,6 de pico soma mais de 1,0 e
+      // vira estalo digital — o padrão "p i m a juntos" do treino faz
+      // exatamente isso. Medido: +0,2 dBFS, ou seja, cortado.
+      //
+      // A primeira tentativa usou um DynamicsCompressor e NÃO resolveu: o
+      // ataque mínimo útil dele é de milissegundos, e o ataque de uma corda é
+      // mais rápido que isso — o pico passava antes de o compressor reagir.
+      //
+      // Aqui é uma CURVA, aplicada amostra por amostra, sem tempo de reação:
+      // abaixo de 0,8 ela é a identidade (não mexe em nada, nota solta passa
+      // intacta) e acima disso satura suavemente, sem nunca chegar a 1,0. É o
+      // mesmo princípio de um limitador de fita: o que passa do teto encosta
+      // em vez de bater.
+      const limite = ctx.createWaveShaper();
+      const N = 2048, T = 0.8, curva = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const x = (i / (N - 1)) * 2 - 1;          // -1 a +1
+        const a = Math.abs(x);
+        const y = a <= T ? a : T + (1 - T) * Math.tanh((a - T) / (1 - T));
+        curva[i] = Math.sign(x) * y;
+      }
+      limite.curve = curva;
+      limite.oversample = '4x';                   // menos distorção no agudo
+
       // A caixa de ressonância NÃO entra aqui: ela vale só para o som
       // sintetizado, e quem cuida disso é o js/violao.js. Amostra gravada já
       // tem o corpo do instrumento dentro — filtrar de novo embarraria.
-      saida.connect(ctx.destination);
+      saida.connect(limite);
+      limite.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;

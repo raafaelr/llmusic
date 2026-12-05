@@ -315,6 +315,37 @@ function gaveta(mapa, ctx) {
   return mapa.get(ctx);
 }
 
+// NIVELAR AS GRAVAÇÕES.
+//
+// Medido no conjunto como ele vem: o pico vai de −9,0 dBFS (Fá#2 na 6ª corda)
+// a −37,7 dBFS (Mi5 na 1ª). São 28,7 dB de diferença entre a nota mais forte e
+// a mais fraca. Num violão real o Mi grave é mais forte que o agudo, mas não
+// 29 dB — isso é inconsistência de nível de um conjunto cru, e o efeito é as
+// notas agudas simplesmente desaparecerem no celular.
+//
+// Então cada gravação é escalada para o mesmo pico ao ser decodificada. É
+// multiplicação em float sobre o áudio já decodificado: não reencoda nada e
+// não perde qualidade (o arquivo no disco continua intocado). Nivelar amostra
+// por amostra é o que todo sampler faz; o que não se pode é mexer no arquivo.
+//
+// O alvo é 0,6, o MESMO pico para onde a síntese normaliza — assim a reserva
+// não entra mais alta nem mais baixa que a gravação, e a troca é imperceptível
+// em volume.
+const ALVO_PICO = 0.6;
+function normalizar(buf) {
+  let pico = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const x = buf.getChannelData(c);
+    for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > pico) pico = v; }
+  }
+  if (pico <= 0) return;
+  const g = ALVO_PICO / pico;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const x = buf.getChannelData(c);
+    for (let i = 0; i < x.length; i++) x[i] *= g;
+  }
+}
+
 // Carrega e decodifica. Falha em silêncio de propósito: a síntese cobre, e
 // travar o estudo por um arquivo de áudio seria pior do que som menos bonito.
 export function carregarAmostra(ctx, midi, corda) {
@@ -334,6 +365,7 @@ export function carregarAmostra(ctx, midi, corda) {
       if (ret && ret.then) ret.then(ok, falhou);
     }))
     .then((buf) => {
+      normalizar(buf);
       prontas.set(arq, buf);
       while (prontas.size > LIMITE_DECODIFICADO) prontas.delete(prontas.keys().next().value);
       emCurso.delete(arq);
