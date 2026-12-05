@@ -19,7 +19,19 @@ const API_RELEASE = 'https://api.github.com/repos/' + REPO + '/releases/tags/apk
 const APK_URL = 'https://github.com/' + REPO + '/releases/download/apk-latest/LLMusic.apk';
 const C_BACKUP = 'backup.ultimo';
 const C_CHECADO = 'atualizar.ultimaChecagem';   // para não bater no GitHub toda vez que a tela abre
-const HORAS_ENTRE_CHECAGENS = 6;
+// O RESULTADO da última consulta, não só a hora dela.
+//
+// Por que existe: antes, quando a última consulta tinha menos de 6 horas, a
+// tela não consultava e dizia "Procurei há pouco e não havia versão nova".
+// Ela não tinha como saber disso — a consulta anterior pode ter sido minutos
+// ANTES de o APK novo sair. Foi o que aconteceu: num dia de cinco
+// publicações, a tela afirmou que não havia novidade e o dono do app
+// acreditou. Afirmar o que não se sabe é pior do que dizer que não sabe.
+// Guardando o resultado, a tela responde com o que tem, e diz de quando é.
+const C_RELEASE = 'atualizar.ultimaRelease';
+// Uma hora, não seis. Quem abre a tela "Atualizar e backup" está perguntando
+// justamente isso, e uma consulta sem autenticação custa 1 de 60 por hora.
+const HORAS_ENTRE_CHECAGENS = 1;
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -313,25 +325,9 @@ export function montar(raiz, ir) {
       const asset = (rel.assets || []).find((a) => a.name === 'LLMusic.apk');
       const quandoLa = asset ? new Date(asset.updated_at).toLocaleDateString('pt-BR') : '—';
 
-      if (versaoLa && versaoLa === VERSAO_APP) {
-        estadoV.textContent = '✓ Você está na versão mais recente (publicada em ' + quandoLa + ').';
-        return;
-      }
-      estadoV.className = 'hab-tempo vencido';
-      estadoV.textContent = versaoLa
-        ? '⟳ Há uma versão mais nova, de ' + quandoLa + ' (' + versaoLa + ').'
-        : '⟳ Há um APK publicado em ' + quandoLa + '. Não consegui ler a versão dele, então compare pela data.';
-
-      const cx = el('div', 'cartao cartao-destaque');
-      cx.append(el('p', 'texto-bloco', 'Baixe e instale por cima do app atual. '
-        + 'Não desinstale: a partir de agora todos os APKs são assinados com a mesma chave, '
-        + 'então a instalação passa por cima e o seu progresso fica onde está.'));
-      const bt = el('a', 'botao-principal');
-      bt.append(icone('baixar'), document.createTextNode(' Baixar o APK ('
-        + (asset ? Math.round(asset.size / 1048576 * 10) / 10 + ' MB' : '') + ')'));
-      bt.href = APK_URL; bt.target = '_blank'; bt.rel = 'noopener noreferrer';
-      cx.append(bt);
-      alvoV.append(cx);
+      // Guarda o resultado para a próxima abertura poder responder sem rede.
+      await Config.guardar(C_RELEASE, { versao: versaoLa, quando: quandoLa, mb: asset ? asset.size : null });
+      mostrarResultado({ versao: versaoLa, quando: quandoLa, mb: asset ? asset.size : null }, null);
     } catch (e) {
       if (encerrada) return;
       estadoV.className = 'hab-tempo';
@@ -339,6 +335,34 @@ export function montar(raiz, ir) {
         + 'Procurar atualização é a única parte do app que precisa de internet — o resto funciona offline.';
     }
   }
+  // Desenha o resultado. `de` é a hora da consulta quando o dado vem guardado
+  // (e null quando acabou de ser consultado agora), para a tela NUNCA dar um
+  // dado antigo como se fosse de agora.
+  function mostrarResultado(r, de) {
+    alvoV.innerHTML = '';
+    const idade = de ? ' (conferido às ' + de + ')' : '';
+    if (r.versao && r.versao === VERSAO_APP) {
+      estadoV.className = 'hab-tempo';
+      estadoV.textContent = '✓ Você está na versão mais recente, publicada em ' + r.quando + idade + '.';
+      return;
+    }
+    estadoV.className = 'hab-tempo vencido';
+    estadoV.textContent = r.versao
+      ? '⟳ Há uma versão mais nova, de ' + r.quando + ' (' + r.versao + ')' + idade + '.'
+      : '⟳ Há um APK publicado em ' + r.quando + '. Não consegui ler a versão dele, então compare pela data.';
+
+    const cx = el('div', 'cartao cartao-destaque');
+    cx.append(el('p', 'texto-bloco', 'Baixe e instale por cima do app atual. '
+      + 'Não desinstale: todos os APKs são assinados com a mesma chave, '
+      + 'então a instalação passa por cima e o seu progresso fica onde está.'));
+    const bt = el('a', 'botao-principal');
+    bt.append(icone('baixar'), document.createTextNode(' Baixar o APK ('
+      + (r.mb ? Math.round(r.mb / 1048576 * 10) / 10 + ' MB' : '') + ')'));
+    bt.href = APK_URL; bt.target = '_blank'; bt.rel = 'noopener noreferrer';
+    cx.append(bt);
+    alvoV.append(cx);
+  }
+
   btVer.onclick = () => procurar(false);
 
   // Na abertura, só consulta se já faz algumas horas. O app é offline-first:
@@ -346,11 +370,28 @@ export function montar(raiz, ir) {
   // limite de consultas de quem não está autenticado.
   async function talvezProcurar() {
     const ultima = await Config.obter(C_CHECADO, null);
+    const guardado = await Config.obter(C_RELEASE, null);
     if (encerrada) return;
     const horas = ultima ? (Date.now() - Date.parse(ultima)) / 3600000 : Infinity;
+
+    // Se o que foi visto na última consulta JÁ é diferente do que está
+    // instalado, não há o que esperar: avisa agora, sem gastar rede. Era
+    // justamente este o caso que a mensagem antiga escondia.
+    if (guardado && guardado.versao && guardado.versao !== VERSAO_APP) {
+      mostrarResultado(guardado, new Date(Date.parse(ultima)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+      return;
+    }
+    // Estando em dia na última consulta, vale conferir de novo: é exatamente
+    // o caso em que a novidade importa, e uma consulta é barata.
     if (horas >= HORAS_ENTRE_CHECAGENS) return procurar(true);
-    estadoV.textContent = 'Procurei há pouco e não havia versão nova. '
-      + 'Toque em “Procurar atualização” para conferir de novo.';
+
+    // Dentro da janela e sem novidade conhecida: diz o que sabe e de quando,
+    // sem afirmar que não existe versão nova — isso ela não tem como saber.
+    estadoV.className = 'hab-tempo';
+    estadoV.textContent = 'Na última consulta, às '
+      + new Date(Date.parse(ultima)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      + ', você estava na versão mais recente. Não conferi de novo desde então — '
+      + 'toque em “Procurar atualização” para conferir agora.';
   }
 
   // ============================================ 3. o que acontece com os dados

@@ -163,6 +163,12 @@ nos dois temas (`data-tema="claro"` / `"escuro"`) pega quase todo problema visua
   página inteira para o lado.
 - Aviso silencioso no CI é perigoso. Os passos de assinatura e de ícones **falham**
   de propósito em vez de só avisar.
+- **Tela nunca afirma o que não conferiu.** A tela "Atualizar e backup" dizia
+  "Procurei há pouco e não havia versão nova" quando a última consulta tinha
+  menos de 6 horas — sem ter consultado. Num dia de cinco publicações, isso
+  escondeu a versão nova e o dono do app acreditou na tela. Agora ela guarda o
+  RESULTADO da consulta (`atualizar.ultimaRelease`), responde com o que sabe,
+  e sempre diz de quando é o dado ("conferido às 00:31").
 
 ## Ícones
 

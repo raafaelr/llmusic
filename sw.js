@@ -8,7 +8,7 @@
 // e o celular troca o cache velho pelo novo sozinho.
 //
 // Arquivos no cache: 243 na instalação + 3 sob demanda
-const VERSAO = 'llmusic-189d12748fd9';
+const VERSAO = 'llmusic-ff76c81e4925';
 
 const ARQUIVOS = [
   './',
