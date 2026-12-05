@@ -240,34 +240,92 @@ export function criarCorpo(ctx) {
 // nota não chegou (primeira abertura, rede lenta, cache ainda vazio) ou se
 // faltar, o som sai sintetizado. Nunca há silêncio por falta de arquivo.
 
-const PC_NOME = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-// Nome do arquivo de uma nota: MIDI 60 é C4, a convenção do soundfont.
-export const arquivoDaNota = (midi) => PC_NOME[midi % 12] + (Math.floor(midi / 12) - 1) + '.mp3';
-export const MIDI_MIN = 40, MIDI_MAX = 88;   // o que existe em audio/violao/
+// As zonas de corda do conjunto Meta Nylon Guitar.
+//
+// Por que isto importa mais do que parece: o mesmo Lá pode ser tocado na 5ª
+// corda solta ou na 6ª casa 5, e num violão de verdade os dois NÃO soam
+// iguais — corda mais grossa lê mais escura e mais grossa na mesma altura.
+// Soundfont GM tem uma gravação por altura e ignora isso; aqui são seis
+// zonas, uma por corda. Medido: a mesma nota em cordas vizinhas dá
+// correlação de −0,09 a 0,43, ou seja, são gravações realmente distintas.
+//
+// A ordem do app é 1 = Mi fino, 6 = Mi grosso; o conjunto nomeia pela corda.
+const ZONAS = {
+  1: { nome: 'StringHighE', min: 64, max: 83 },
+  2: { nome: 'StringB', min: 59, max: 77 },
+  3: { nome: 'StringG', min: 55, max: 73 },
+  4: { nome: 'StringD', min: 50, max: 68 },
+  5: { nome: 'StringA', min: 45, max: 63 },
+  6: { nome: 'StringLowE', min: 40, max: 59 }
+};
+// Só a camada de DEDILHADO. As outras duas do conjunto são de palheta, que é
+// outra técnica: num app de violão clássico não se toca com palheta, e o app
+// não tem notação de dinâmica que justificasse carregar o peso delas.
+const CAMADA = 'Vel01Finger';
+// Sustenido se escreve com "s" nos nomes de arquivo (As2 = Lá#2).
+const PC_ARQ = ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'];
 
-// Decodificado por contexto. O limite existe porque 49 notas decodificadas
-// passam de 25 MB de memória, e celular modesto não tem isso de sobra para um
-// app de estudo. Guarda as últimas usadas e descarta as mais antigas.
-const LIMITE_DECODIFICADO = 30;
-const amostras = new WeakMap();    // ctx → Map(midi → AudioBuffer)
-const carregando = new WeakMap();  // ctx → Map(midi → Promise)
+export const MIDI_MIN = 40, MIDI_MAX = 83;   // E2 a B5, o que o conjunto cobre
+
+// Qual corda tocaria esta nota, quando quem chamou não disse.
+// Escolhe a corda mais grave que alcança a nota sem subir muito o braço — é
+// a primeira posição, que é onde a mão fica na maior parte do tempo.
+function cordaProvavel(midi) {
+  let melhor = null, menorCasa = 99;
+  for (const c of [6, 5, 4, 3, 2, 1]) {
+    const z = ZONAS[c];
+    if (midi < z.min || midi > z.max) continue;
+    const casa = midi - z.min;
+    if (casa <= 4) return c;            // cabe na primeira posição: pronto
+    if (casa < menorCasa) { menorCasa = casa; melhor = c; }
+  }
+  return melhor;
+}
+
+// O arquivo de uma nota numa corda. Devolve null quando não existe gravação
+// (fora do alcance do conjunto), e aí a síntese cobre.
+export function arquivoDaNota(midi, corda) {
+  const c = (corda && ZONAS[corda] && midi >= ZONAS[corda].min && midi <= ZONAS[corda].max)
+    ? corda : cordaProvavel(midi);
+  if (!c) return null;
+  const nota = PC_ARQ[midi % 12] + (Math.floor(midi / 12) - 1);
+  return 'INSGuitarNylon_' + ZONAS[c].nome + '_' + CAMADA + '_' + nota + '_01.ogg';
+}
+// Todos os arquivos que o conjunto tem — usado pelo conferidor.
+export function todosOsArquivos() {
+  const fora = [];
+  for (const c of [1, 2, 3, 4, 5, 6]) {
+    const z = ZONAS[c];
+    for (let m = z.min; m <= z.max; m++) {
+      fora.push('INSGuitarNylon_' + z.nome + '_' + CAMADA + '_' + PC_ARQ[m % 12] + (Math.floor(m / 12) - 1) + '_01.ogg');
+    }
+  }
+  return fora;
+}
+
+// Decodificado por contexto, com limite: as 116 gravações passam de 3 a 11 s
+// cada, e decodificar todas de uma vez seriam centenas de megabytes de RAM.
+// Guarda as últimas usadas e descarta as mais antigas.
+const LIMITE_DECODIFICADO = 24;
+const amostras = new WeakMap();    // ctx → Map(arquivo → AudioBuffer)
+const carregando = new WeakMap();  // ctx → Map(arquivo → Promise)
 
 function gaveta(mapa, ctx) {
   if (!mapa.has(ctx)) mapa.set(ctx, new Map());
   return mapa.get(ctx);
 }
 
-// Carrega e decodifica uma nota. Devolve promessa; falha em silêncio (a
-// reserva sintetizada cobre), porque travar o estudo por causa de um arquivo
-// de áudio seria pior do que um som menos bonito.
-export function carregarAmostra(ctx, midi) {
-  if (midi < MIDI_MIN || midi > MIDI_MAX) return Promise.resolve(null);
+// Carrega e decodifica. Falha em silêncio de propósito: a síntese cobre, e
+// travar o estudo por um arquivo de áudio seria pior do que som menos bonito.
+export function carregarAmostra(ctx, midi, corda) {
+  const arq = arquivoDaNota(midi, corda);
+  if (!arq) return Promise.resolve(null);
   const prontas = gaveta(amostras, ctx);
-  if (prontas.has(midi)) return Promise.resolve(prontas.get(midi));
+  if (prontas.has(arq)) return Promise.resolve(prontas.get(arq));
   const emCurso = gaveta(carregando, ctx);
-  if (emCurso.has(midi)) return emCurso.get(midi);
+  if (emCurso.has(arq)) return emCurso.get(arq);
 
-  const p = fetch('./audio/violao/' + arquivoDaNota(midi))
+  const p = fetch('./audio/violao/' + arq)
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
     // decodeAudioData com promessa não existe em WebView antigo; o callback
     // existe em todos. Daí as duas formas.
@@ -276,24 +334,27 @@ export function carregarAmostra(ctx, midi) {
       if (ret && ret.then) ret.then(ok, falhou);
     }))
     .then((buf) => {
-      prontas.set(midi, buf);
-      // Descarta as mais antigas: Map preserva a ordem de inserção, então a
-      // primeira chave é a mais velha.
+      prontas.set(arq, buf);
       while (prontas.size > LIMITE_DECODIFICADO) prontas.delete(prontas.keys().next().value);
-      emCurso.delete(midi);
+      emCurso.delete(arq);
       return buf;
     })
-    .catch(() => { emCurso.delete(midi); return null; });
+    .catch(() => { emCurso.delete(arq); return null; });
 
-  emCurso.set(midi, p);
+  emCurso.set(arq, p);
   return p;
 }
 
-// Carrega de uma vez as notas que uma peça ou exercício vai usar, para o
-// primeiro toque já sair com som real em vez de sintetizado.
-export function precarregar(ctx, midis) {
-  const unicas = [...new Set(midis)].filter((m) => m >= MIDI_MIN && m <= MIDI_MAX);
-  return Promise.all(unicas.map((m) => carregarAmostra(ctx, m)));
+// Carrega de uma vez o que uma peça ou exercício vai usar, para o primeiro
+// toque já sair com som real. Aceita [midi] ou [[midi, corda]].
+export function precarregar(ctx, notas) {
+  const pares = notas.map((n) => (Array.isArray(n) ? n : [n, null]));
+  const vistos = new Set(), fila = [];
+  for (const [m, c] of pares) {
+    const a = arquivoDaNota(m, c);
+    if (a && !vistos.has(a)) { vistos.add(a); fila.push([m, c]); }
+  }
+  return Promise.all(fila.map(([m, c]) => carregarAmostra(ctx, m, c)));
 }
 
 // A caixa de ressonância fica aqui, uma por contexto, e vale SÓ para a
@@ -308,9 +369,10 @@ function corpoDe(ctx, destino) {
 }
 
 // Toca uma nota no instante "quando" (relógio do AudioContext).
-export function tocarNota(ctx, destino, midi, quando, volume = 0.5) {
+export function tocarNota(ctx, destino, midi, quando, volume = 0.5, corda = null) {
   const fonte = ctx.createBufferSource();
-  const real = gaveta(amostras, ctx).get(midi);
+  const arq = arquivoDaNota(midi, corda);
+  const real = arq ? gaveta(amostras, ctx).get(arq) : null;
   if (real) {
     // Som gravado: vai direto, sem a caixa de filtros.
     fonte.buffer = real;
@@ -322,12 +384,14 @@ export function tocarNota(ctx, destino, midi, quando, volume = 0.5) {
   }
   // Ainda não chegou: toca sintetizado AGORA e pede o arquivo para a próxima
   // vez. Quem está estudando não espera download.
-  carregarAmostra(ctx, midi);
+  carregarAmostra(ctx, midi, corda);
   fonte.buffer = bufferDaNota(ctx, midi, variantePara(midi));
   // Micro-desafinação, como numa corda que acabou de ser afinada no ouvido:
   // 3 cents para cima ou para baixo. Longe de soar desafinado (o ouvido
   // começa a perceber por volta de 5) e o bastante para duas notas iguais
   // não baterem exatamente juntas.
+  // A micro-desafinação vale só para a síntese: gravação de verdade já traz
+  // a variação natural da corda, e mexer nela seria desafinar de propósito.
   fonte.playbackRate.value = Math.pow(2, (((midi * 7919) % 7) - 3) / 1200);
   const g = ctx.createGain();
   g.gain.value = volume;
@@ -338,6 +402,11 @@ export function tocarNota(ctx, destino, midi, quando, volume = 0.5) {
 
 // Toca um acorde "dedilhado para baixo" (strum): as notas entram da mais grave
 // para a mais aguda, que é a ordem em que o polegar cruza as cordas.
-export function tocarAcorde(ctx, destino, midis, quando, intervalo = 0.045, volume = 0.4) {
-  return midis.map((m, i) => tocarNota(ctx, destino, m, quando + i * intervalo, volume));
+// Aceita [midi] ou [[midi, corda]]: o acorde dedilhado "para baixo" entra da
+// corda mais grave para a mais aguda, que é a ordem em que o polegar cruza.
+export function tocarAcorde(ctx, destino, notas, quando, intervalo = 0.045, volume = 0.4) {
+  return notas.map((n, i) => {
+    const [m, c] = Array.isArray(n) ? n : [n, null];
+    return tocarNota(ctx, destino, m, quando + i * intervalo, volume, c);
+  });
 }

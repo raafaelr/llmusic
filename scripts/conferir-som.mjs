@@ -115,49 +115,85 @@ for (const sr of [44100, 48000]) {
 // aqui é que o conjunto está completo e íntegro — arquivo faltando significa
 // nota saindo sintetizada sem ninguém perceber, e é esse tipo de degradação
 // silenciosa que já custou caro neste projeto.
-import { readdirSync, statSync, existsSync } from 'node:fs';
-const { arquivoDaNota, MIDI_MIN, MIDI_MAX } = await import(pathToFileURL(RAIZ + '/js/violao.js').href);
+import { statSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const { todosOsArquivos, arquivoDaNota, MIDI_MIN, MIDI_MAX } = await import(pathToFileURL(RAIZ + '/js/violao.js').href);
 
 console.log('\n--- AMOSTRAS GRAVADAS ---');
 const PASTA = RAIZ + '/audio/violao';
 if (!existsSync(PASTA)) {
   erro('a pasta audio/violao/ não existe — o app cairia todo na síntese de reserva');
 } else {
+  // 1. o conjunto está completo?
+  const esperados = todosOsArquivos();
   let bytes = 0, faltando = 0;
-  for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
-    const f = PASTA + '/' + arquivoDaNota(m);
-    if (!existsSync(f)) { erro('falta a amostra da nota MIDI ' + m + ' (' + arquivoDaNota(m) + ')'); faltando++; continue; }
-    const tam = statSync(f).size;
-    bytes += tam;
-    // MP3 de 3 s por volta de 16 KB. Muito menor é arquivo truncado.
-    if (tam < 3000) erro(arquivoDaNota(m) + ': só ' + tam + ' bytes — truncado?');
+  for (const a of esperados) {
+    const f = PASTA + '/' + a;
+    if (!existsSync(f)) { erro('falta a gravação ' + a); faltando++; continue; }
+    bytes += statSync(f).size;
   }
-  console.log('  ' + (MIDI_MAX - MIDI_MIN + 1 - faltando) + ' de ' + (MIDI_MAX - MIDI_MIN + 1)
-    + ' notas · ' + (bytes / 1024).toFixed(0) + ' KB');
+  console.log('  ' + (esperados.length - faltando) + ' de ' + esperados.length
+    + ' gravações · ' + (bytes / 1048576).toFixed(1) + ' MB');
 
-  // A licença CC BY-SA obriga crédito e obriga dizer que houve modificação.
-  // Sem o aviso, a distribuição está irregular — e o repositório é público.
+  // 2. INTEGRIDADE pelos checksums oficiais da fonte. Arquivo binário em
+  //    repositório público se corrompe em silêncio (um rebase mal resolvido,
+  //    um filtro de texto que não devia rodar), e som corrompido é estalo no
+  //    ouvido de quem está estudando.
+  const somas = PASTA + '/SHA256SUMS';
+  if (!existsSync(somas)) erro('falta audio/violao/SHA256SUMS — sem ele não há como provar que o áudio está íntegro');
+  else {
+    let ok = 0, ruins = 0;
+    for (const linha of readFileSync(somas, 'utf8').split('\n')) {
+      const m = /^([0-9a-f]{64})\s+(.+)$/.exec(linha.trim());
+      if (!m) continue;
+      const f = PASTA + '/' + m[2].replace(/^ogg\//, '');
+      if (!existsSync(f)) continue;
+      const real = createHash('sha256').update(readFileSync(f)).digest('hex');
+      if (real === m[1]) ok++;
+      else { erro(m[2] + ': checksum não bate — arquivo corrompido'); ruins++; }
+    }
+    console.log('  ' + ok + ' checksums conferidos' + (ruins ? ', ' + ruins + ' CORROMPIDOS' : ', nenhum corrompido'));
+  }
+
+  // 3. A ESCOLHA POR CORDA tem de funcionar: é o motivo de o som ser de
+  //    violão e não de teclado. Duas cordas diferentes na mesma altura têm de
+  //    apontar para arquivos diferentes.
+  const paresDeTeste = [[45, 5, 6], [52, 4, 6], [60, 3, 5], [64, 2, 1]];
+  for (const [midi, ca, cb] of paresDeTeste) {
+    const a = arquivoDaNota(midi, ca), b = arquivoDaNota(midi, cb);
+    if (!a || !b) { erro('MIDI ' + midi + ': não achou gravação nas cordas ' + ca + ' e ' + cb); continue; }
+    if (a === b) erro('MIDI ' + midi + ' nas cordas ' + ca + ' e ' + cb + ' aponta para o MESMO arquivo — a escolha por corda não está funcionando');
+  }
+  // E sem corda informada tem de escolher alguma coisa válida.
+  for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
+    const a = arquivoDaNota(m);
+    if (!a) erro('MIDI ' + m + ': sem gravação mesmo estando no alcance do conjunto');
+    else if (!existsSync(PASTA + '/' + a)) erro('MIDI ' + m + ': escolhe ' + a + ', que não existe');
+  }
+  console.log('  escolha por corda conferida em todo o alcance');
+
+  // 4. procedência e crédito
   const lic = PASTA + '/LICENCA.md';
-  if (!existsSync(lic)) erro('falta audio/violao/LICENCA.md — CC BY-SA exige o crédito junto da obra');
+  if (!existsSync(lic)) erro('falta audio/violao/LICENCA.md — procedência de áudio binário em repositório público');
   else {
     const t = readFileSync(lic, 'utf8');
-    for (const exigido of ['CC BY-SA', 'Musyng Kite', 'Modificações']) {
+    for (const exigido of ['CC0', 'Meta Open Sound', 'SHA256SUMS']) {
       if (!t.includes(exigido)) erro('LICENCA.md não menciona "' + exigido + '"');
     }
   }
-
-  // O crédito tem de estar na TELA também: o APK vai para o celular sem
-  // levar o repositório, e a licença exige crédito para quem recebe a obra.
+  // Procura trechos CURTOS: o texto do crédito é uma concatenação de linhas
+  // no código, e "Meta Open Sound" fica partido entre duas delas. Conferidor
+  // que lê código-fonte tem de casar com pedaço que sobrevive à quebra de
+  // linha, senão acusa falha onde não tem — foi o que aconteceu aqui.
   const cfg = readFileSync(RAIZ + '/js/views/config.js', 'utf8');
-  if (!cfg.includes('Musyng Kite') || !cfg.includes('CompartilhaIgual')) {
-    erro('a tela de configurações não mostra o crédito das amostras (CC BY-SA exige)');
+  if (!cfg.includes('Meta Nylon Guitar') || !cfg.includes('CC0')) {
+    erro('a tela de Créditos não cita a fonte das gravações');
   }
 
-  // E têm de entrar no cache offline, senão o som real desaparece sem rede.
+  // 5. e todas no cache offline, senão o som real some sem rede
   const sw = readFileSync(RAIZ + '/sw.js', 'utf8');
-  let foraDoCache = 0;
-  for (let m = MIDI_MIN; m <= MIDI_MAX; m++) if (!sw.includes('audio/violao/' + arquivoDaNota(m))) foraDoCache++;
-  if (foraDoCache) erro(foraDoCache + ' amostra(s) fora do sw.js — sem rede o app perde o som real');
+  const fora = esperados.filter((a) => !sw.includes('audio/violao/' + a)).length;
+  if (fora) erro(fora + ' gravação(ões) fora do sw.js — sem rede o app perde o som real');
   else console.log('  todas no cache offline');
 }
 

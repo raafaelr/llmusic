@@ -35,15 +35,16 @@ export function criarTocador() {
   }
 
   // Toca uma nota (número MIDI do som real, não o escrito).
-  function nota(midi, { volume = 0.55, quando = 0 } = {}) {
+  function nota(midi, { volume = 0.55, quando = 0, corda = null } = {}) {
     const c = ligar();
-    fontes.push(tocarNota(c, saida, midi, c.currentTime + quando, volume));
+    fontes.push(tocarNota(c, saida, midi, c.currentTime + quando, volume, corda));
   }
 
   // Toca várias notas juntas, levemente defasadas, como um dedilhado para baixo.
-  function acorde(midis, { volume = 0.42, quando = 0, intervalo = 0.05 } = {}) {
+  // Aceita [midi] ou [[midi, corda]] — a corda escolhe a gravação certa.
+  function acorde(notas, { volume = 0.42, quando = 0, intervalo = 0.05 } = {}) {
     const c = ligar();
-    fontes.push(...tocarAcorde(c, saida, midis, c.currentTime + quando, intervalo, volume));
+    fontes.push(...tocarAcorde(c, saida, notas, c.currentTime + quando, intervalo, volume));
   }
 
   // Toca uma sequência de eventos no tempo. Cada evento:
@@ -56,7 +57,12 @@ export function criarTocador() {
     // Pede os arquivos das notas desta sequência. Não espera: se chegarem a
     // tempo, sai gravado; se não, sai sintetizado e na próxima vez sai
     // gravado. Esperar deixaria um silêncio depois do toque no botão.
-    precarregar(c, eventos.flatMap((e) => e.midis || (e.midi !== undefined ? [e.midi] : [])));
+    // Pares [midi, corda] quando a origem sabe a corda (tablatura), midi
+    // sozinho quando não sabe (pauta).
+    precarregar(c, eventos.flatMap((e) => {
+      const ms = e.midis || (e.midi !== undefined ? [e.midi] : []);
+      return ms.map((m, k) => [m, e.cordas ? e.cordas[k] : null]);
+    }));
     const seg = 60 / bpm;
     tocandoAgora = true;
     let t = 0.12;
@@ -64,8 +70,9 @@ export function criarTocador() {
       const d = (VALOR[e.fig || e.pausa || 'seminima'] || 1) * (e.ponto ? 1.5 : 1) * seg;
       if (!e.pausa) {
         const ms = (e.midis || [e.midi]).filter((m) => m !== undefined && m !== null);
-        if (ms.length > 1) acorde(ms, { quando: t, volume });
-        else if (ms.length === 1) nota(ms[0], { quando: t, volume });
+        const cs = e.cordas || [];
+        if (ms.length > 1) acorde(ms.map((m, k) => [m, cs[k] || null]), { quando: t, volume });
+        else if (ms.length === 1) nota(ms[0], { quando: t, volume, corda: cs[0] || null });
       }
       if (aoTocar) timers.push(setTimeout(() => aoTocar(i, e), t * 1000));
       t += d;

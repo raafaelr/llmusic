@@ -98,7 +98,16 @@ import { midiDaPosicao } from '../curso/audio.js';
 export function eventosDaTab(compassos) {
   const ev = [];
   compassos.forEach((c) => (c.notas || []).forEach((n) => {
-    ev.push({ midis: (n.pos || []).map(([corda, casa]) => midiDaPosicao(corda, casa)), fig: n.fig || 'seminima', ponto: n.ponto });
+    // `cordas` acompanha `midis` na mesma ordem. Antes a corda era jogada
+    // fora aqui, e com ela ia embora a informação de QUAL corda soa — que é
+    // justamente o que faz o som ser de violão: as amostras são gravadas por
+    // corda, e o mesmo Lá na 5ª solta não soa como o Lá na 6ª casa 5.
+    const pos = n.pos || [];
+    ev.push({
+      midis: pos.map(([corda, casa]) => midiDaPosicao(corda, casa)),
+      cordas: pos.map(([corda]) => corda),
+      fig: n.fig || 'seminima', ponto: n.ponto
+    });
   }));
   return ev;
 }

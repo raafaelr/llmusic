@@ -74,28 +74,32 @@ JavaScript puro, ES modules, **sem framework e sem build**. ~110 arquivos `.js`.
   `Backup.importar` **funde, não sobrescreve**: prática pelo maior, progresso
   campo a campo (estudada OR, melhor quiz, autoavaliação mais recente), sessões
   e avaliações por união, config pelo carimbo mais recente.
-- `audio/violao/` — **49 gravações de violão nylon**, uma por nota (MIDI 40 a
-  88), do soundfont Musyng Kite, **CC BY-SA 3.0**. São o som que o app toca.
-  Convertidas para mono e recortadas ao braço — isso é ADAPTAÇÃO, então os
-  arquivos seguem sob a mesma licença (ver `audio/violao/LICENCA.md`). O
-  código continua MIT: a cláusula 4(b) da própria licença isenta a Coleção.
-  **A licença exige crédito visível para quem recebe a obra**, e o APK não
-  leva o repositório — por isso o crédito está na TELA, em
-  `js/views/config.js`, e `conferir-som.mjs` falha se sair de lá. Escolhido
-  medindo: soundfont GM às vezes estica uma gravação para várias notas, e no
-  FluidR3 isso acontecia em 18 dos 48 pares de notas vizinhas; no Musyng
-  Kite, em 1.
-- `js/violao.js` — carrega as amostras sob demanda (máximo de 30 decodificadas
-  ao mesmo tempo: as 49 passam de 25 MB de memória) e tem a SÍNTESE como
-  reserva de verdade, para enquanto o arquivo não chegou ou se faltar — nunca
-  há silêncio por falta de arquivo. A síntese é Karplus-Strong estendido. O atraso do laço é FRACIONÁRIO (parte inteira + filtro
-  passa-tudo): com comprimento inteiro, como era antes, a nota saía até 33
-  cents abaixo. O decaimento é por TEMPO (tau), não por volta do laço — por
-  volta, a nota aguda morria em meio segundo. `criarCorpo()` é a caixa de
-  ressonância: filtros realçando onde a caixa de um violão clássico responde.
-  É aproximação por filtro, não resposta medida de instrumento real.
-  `renderNota()` é função pura, para `scripts/conferir-som.mjs` medir a
-  afinação sem navegador.
+- `audio/violao/` — **116 gravações de violão clássico de nylon**, do conjunto
+  Meta Open Sound (*Meta Nylon Guitar*), **CC0 1.0 — domínio público**. São o
+  som que o app toca. Gravadas **CORDA POR CORDA**: seis zonas, e o mesmo Lá na
+  5ª solta não é o mesmo arquivo do Lá na 6ª casa 5 — num violão real os dois
+  não soam iguais, e é essa diferença que soundfont comum não tem (medido:
+  correlação de −0,09 a 0,43 entre cordas vizinhas na mesma altura).
+  Só a camada `Vel01Finger`, de **dedilhado**: as outras duas do conjunto são
+  de palheta, que é outra técnica. Alcance MIDI 40–83; acima disso a síntese
+  cobre. **Não reencodar**: o OGG entra como vem da fonte. Reencodar de um
+  formato com perda para outro custou 28 dB de relação sinal/erro numa
+  tentativa anterior. `SHA256SUMS` tem o checksum oficial de cada arquivo e
+  `conferir-som.mjs` confere todos — áudio binário em repositório público se
+  corrompe em silêncio. Procedência em `audio/violao/LICENCA.md`.
+- `js/violao.js` — escolhe a gravação pela CORDA que a tablatura informa
+  (`tocarNota(ctx, destino, midi, quando, volume, corda)`), carrega sob demanda
+  com no máximo 24 decodificadas ao mesmo tempo, e tem a SÍNTESE como reserva
+  de verdade: enquanto o arquivo não chegou, ou acima do alcance, o som sai
+  sintetizado — nunca há silêncio por falta de arquivo. A síntese é
+  Karplus-Strong estendido, com atraso FRACIONÁRIO (com comprimento inteiro a
+  nota saía até 33 cents abaixo) e decaimento por TEMPO (por volta do laço, a
+  nota aguda morria em meio segundo). `criarCorpo()` é a caixa de ressonância e
+  vale SÓ para a síntese — gravação já traz o corpo do instrumento.
+  `renderNota()` é função pura, para o conferidor medir afinação sem navegador.
+- `js/musica/tablatura.js` — `eventosDaTab` devolve `cordas` ao lado de
+  `midis`. Antes jogava a corda fora, e com ela ia a informação que escolhe a
+  gravação certa.
 - `js/icones.js` — ícones Tabler embutidos + aviso de licença.
 - `sw.js` — **gerado**. Nunca edite à mão.
 

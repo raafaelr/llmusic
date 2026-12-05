@@ -141,16 +141,18 @@ export function montar(raiz, ir) {
 
     // CRÉDITOS E LICENÇAS.
     //
-    // Não é enfeite: as amostras de violão são CC BY-SA 3.0, e essa licença
-    // EXIGE o crédito visível para quem recebe a obra. O APK vai para o
-    // celular sem levar o repositório, então um comentário no código não
-    // cumpre a obrigação — tem de estar na tela.
+    // As amostras de violão são CC0 (domínio público), então o crédito aqui
+    // NÃO é obrigação de licença — é o certo a fazer. Os ícones Tabler são
+    // MIT, que pede o aviso de copyright. Se algum dia entrar material com
+    // licença que exija crédito visível, é aqui que ele vai: o APK vai para o
+    // celular sem levar o repositório, e comentário no código não cumpre.
     const secL = el('section', 'grupo');
     secL.append(el('h2', 'rotulo-grupo', 'Créditos e licenças'));
     const creditos = [
-      ['Som do violão', 'Gravações do soundfont Musyng Kite, adaptadas (mono, '
-        + 'recortadas ao braço do violão). Licença Creative Commons '
-        + 'Atribuição-CompartilhaIgual 3.0 — as amostras seguem sob a mesma licença.'],
+      ['Som do violão', 'Gravações de violão clássico de nylon do conjunto Meta Open '
+        + 'Sound (Meta Nylon Guitar), em domínio público pela licença CC0 1.0. Gravadas '
+        + 'corda por corda: o mesmo Lá na 5ª solta e na 6ª casa 5 são gravações '
+        + 'diferentes, como num instrumento de verdade. Camada de dedilhado.'],
       ['Ícones', 'Tabler Icons, de Paweł Kuna. Licença MIT.'],
       ['Exercícios de técnica', 'Padrões de mão direita no enquadramento do Op. 1 de '
         + 'Mauro Giuliani (1781–1829) e cadências de Carulli (1770–1841) e Sor '

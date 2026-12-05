@@ -24,15 +24,19 @@ const RAIZ = resolve(process.argv.find((a) => !a.startsWith('--') && a !== proce
 const SO_CONFERIR = process.argv.includes('--conferir');
 
 // Pastas que nunca entram no cache.
-const PASTAS_FORA = new Set(['.git', '.github', 'node_modules', 'scripts', 'android', 'docs', 'ferramentas']);
+// `www` é SAÍDA do empacotamento (scripts/preparar-web.sh), não fonte. Sem
+// excluí-la, o sw.js listava cada arquivo duas vezes — 373 entradas em vez
+// de 243 — e o celular baixaria tudo em dobro. Apareceu no momento em que as
+// 116 gravações entraram e o número ficou grande o bastante para estranhar.
+const PASTAS_FORA = new Set(['.git', '.github', 'node_modules', 'scripts', 'android', 'docs', 'ferramentas', 'www']);
 // Os ícones do lançador só existem para o APK; o app web nunca os pede, e
 // guardá-los offline seria peso morto.
 const CAMINHOS_FORA = new Set(['icons/android']);
 // Extensões que o app precisa ter offline.
-// .mp3 entrou junto com as amostras de violão: sem isto, as 49 notas ficam
-// fora do cache e o app perde o som real quando está offline — que é
+// .ogg entrou junto com as amostras de violão: sem isto, as 116 gravações
+// ficam fora do cache e o app perde o som real quando está offline — que é
 // justamente o caso de uso de um app de estudo no celular.
-const EXTENSOES = new Set(['.html', '.css', '.js', '.mjs', '.woff2', '.svg', '.png', '.webmanifest', '.json', '.mp3']);
+const EXTENSOES = new Set(['.html', '.css', '.js', '.mjs', '.woff2', '.svg', '.png', '.webmanifest', '.json', '.ogg']);
 // Arquivos soltos que não fazem parte do app.
 const ARQUIVOS_FORA = new Set(['sw.js', 'package.json', 'package-lock.json', 'capacitor.config.json']);
 

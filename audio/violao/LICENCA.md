@@ -1,40 +1,56 @@
-# Amostras de violão nylon — licença e crédito
+# Amostras de violão nylon — licença e procedência
 
-Os 49 arquivos `.mp3` desta pasta são **gravações de violão nylon**, uma por
-nota, do Mi grave da 6ª corda (MIDI 40) ao Mi da casa 12 da 1ª (MIDI 88).
+Os 116 arquivos `.ogg` desta pasta são **gravações de um violão clássico de
+nylon**, feitas corda por corda.
 
-## Crédito
+## Licença: CC0 1.0 (domínio público)
 
-- **Obra original:** soundfont *Musyng Kite*, distribuído em
-  <http://www.synthfont.com/SoundFonts/Musyng.sfpack>
-- **Fonte destes arquivos:** instrumento `acoustic_guitar_nylon` do projeto
-  [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts),
-  que pré-renderizou o soundfont em MP3 por nota.
-- **Licença:** [Creative Commons Atribuição-CompartilhaIgual 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
-  (CC BY-SA 3.0)
+- **Obra:** *Meta Nylon Guitar*, do conjunto
+  [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound),
+  da equipe de áudio da Meta.
+- **Licença:** [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)
+  — domínio público. Texto completo em `LICENSE-CC0.txt`.
 
-## Modificações feitas aqui
+CC0 **não exige crédito nem compartilhamento igual**. O crédito está aqui e na
+tela de Créditos do app porque é certo dar, não porque a licença obrigue. E
+porque procedência de arquivo binário em repositório público importa: quem
+achar estes `.ogg` daqui a cinco anos precisa saber de onde vieram.
 
-Os arquivos **foram alterados** em relação aos originais, e a licença exige
-dizer isso:
+Isso também simplificou o projeto: a versão anterior destas amostras era
+CC BY-SA 3.0, que é viral sobre adaptações e obrigava a documentar cada
+modificação. Com CC0 não há essa amarra.
 
-1. Convertidos de estéreo para **mono** (um violão amostrado não ganha nada
-   com dois canais num celular, e mono é metade da memória ao decodificar).
-2. Reencodados em MP3 VBR (`ffmpeg -ac 1 -q:a 5`).
-3. Recortados ao alcance do braço do violão: só as 49 notas de MIDI 40 a 88,
-   das 128 do soundfont original.
+## O que são
 
-## O que a CompartilhaIgual obriga
+- **116 gravações**: 6 zonas de corda × as notas que cada corda alcança.
+- **Alcance:** MIDI 40 a 83 (Mi2 a Si5). Acima disso a síntese de
+  `js/violao.js` cobre.
+- **Camada:** `Vel01Finger` — **dedilhado**. O conjunto tem outras duas
+  camadas, de palheta, que ficaram de fora de propósito: palheta é outra
+  técnica, não se usa em violão clássico, e o app não tem notação de dinâmica
+  que justificasse o peso delas.
+- **Formato:** OGG Vorbis mono, como vem da fonte. **Não foram reencodados** —
+  reencodar de um formato com perda para outro perde de novo, e numa medição
+  anterior esse erro custou 28 dB de relação sinal/erro.
 
-A CC BY-SA 3.0 é **viral sobre adaptações**. Como estes arquivos são
-adaptações (ver acima), **eles próprios continuam sob CC BY-SA 3.0** e
-qualquer um pode reusá-los sob a mesma licença, com o mesmo crédito.
+## Por que gravada por corda, e não por nota
 
-Isso **não** contamina o resto do projeto. A cláusula 4(b) da própria licença
-diz que uma Coleção — código e obra licenciada distribuídos juntos, sem que o
-código seja derivado da obra — não precisa adotar a licença da obra. O código
-do LLMusic segue **MIT** (ver `LICENSE` na raiz). A fronteira é clara: o som
-gravado é CC BY-SA, o programa que o toca é MIT.
+É a diferença que faz o som ser de violão. O mesmo Lá pode sair da 5ª corda
+solta ou da 6ª corda na casa 5 — e num instrumento real os dois **não soam
+iguais**: corda mais grossa lê mais escura e mais grossa na mesma altura.
 
-Se um dia estas amostras saírem do projeto, a síntese em `js/violao.js`
-continua funcionando sozinha — ela é a reserva e nunca foi removida.
+Soundfont comum tem uma gravação por altura e ignora a corda. Aqui são seis
+zonas, e `js/violao.js` escolhe a gravação pela corda que a tablatura informa.
+Medido: a mesma nota em cordas vizinhas dá correlação de −0,09 a 0,43, ou
+seja, são gravações realmente distintas.
+
+## Integridade
+
+`SHA256SUMS` traz o checksum oficial de cada arquivo, copiado da fonte. Para
+reconferir:
+
+```sh
+cd audio/violao && sha256sum -c SHA256SUMS
+```
+
+`scripts/conferir-som.mjs` confere a lista completa, e o CI roda ele.
