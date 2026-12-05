@@ -11,6 +11,14 @@ export function criarTocador() {
   let fontes = [];
   let timers = [];
   let tocandoAgora = false;
+  // Contador de geração: cada sequência pega um número ao começar, e parar()
+  // incrementa. Se o número mudou enquanto as gravações carregavam, a pessoa
+  // desistiu e a sequência é abandonada. Trava booleana não serve aqui porque
+  // a própria sequencia() chama parar() na primeira linha — foi o erro da
+  // primeira tentativa deste conserto. Mesmo padrão que js/leitor.js usa para
+  // ignorar o onend atrasado do speechSynthesis.
+  let geracao = 0;
+  let encerrado = false;   // a tela saiu enquanto carregava
 
   function ligar() {
     if (!ctx) {
@@ -27,6 +35,7 @@ export function criarTocador() {
   }
 
   function parar() {
+    geracao++;
     fontes.forEach((f) => { try { f.stop(); } catch (e) { /* já parou */ } });
     fontes = [];
     timers.forEach(clearTimeout);
@@ -51,18 +60,31 @@ export function criarTocador() {
   //   { midis: [..] | midi, fig: 'seminima', ponto: false, pausa: 'seminima' }
   // aoTocar(i) é chamado quando cada evento soa (para acender a nota na tela).
   // Devolve uma promessa que termina quando a sequência acaba.
-  function sequencia(eventos, { bpm = 72, aoTocar = null, aoFim = null, volume = 0.5 } = {}) {
+  async function sequencia(eventos, { bpm = 72, aoTocar = null, aoFim = null, volume = 0.5, aoCarregar = null } = {}) {
     parar();
     const c = ligar();
-    // Pede os arquivos das notas desta sequência. Não espera: se chegarem a
-    // tempo, sai gravado; se não, sai sintetizado e na próxima vez sai
-    // gravado. Esperar deixaria um silêncio depois do toque no botão.
+    // ESPERA as gravações antes de tocar.
+    //
+    // Antes isto era disparado sem esperar, com o raciocínio de que esperar
+    // deixaria um silêncio depois do toque no botão. O efeito real foi pior:
+    // o primeiro toque saía SINTETIZADO, e quem aperta uma vez e julga o som
+    // ouve a reserva, não o violão. Foi o que aconteceu — o APK pareceu ter
+    // o som velho porque, na prática, tinha.
+    //
+    // Agora espera, e avisa na tela que está preparando. Um instante de
+    // "preparando o som" é honesto; tocar o som errado sem dizer, não.
     // Pares [midi, corda] quando a origem sabe a corda (tablatura), midi
     // sozinho quando não sabe (pauta).
-    precarregar(c, eventos.flatMap((e) => {
+    const pedidos = eventos.flatMap((e) => {
       const ms = e.midis || (e.midi !== undefined ? [e.midi] : []);
       return ms.map((m, k) => [m, e.cordas ? e.cordas[k] : null]);
-    }));
+    });
+    const minha = geracao;
+    if (aoCarregar) aoCarregar(true);
+    try { await precarregar(c, pedidos); } catch (e) { /* a síntese cobre */ }
+    if (aoCarregar) aoCarregar(false);
+    // Se parar() rodou enquanto carregava, a pessoa desistiu: não toca.
+    if (minha !== geracao || encerrado) return;
     const seg = 60 / bpm;
     tocandoAgora = true;
     let t = 0.12;
@@ -88,6 +110,7 @@ export function criarTocador() {
   }
 
   function fechar() {
+    encerrado = true;
     parar();
     if (ctx) { ctx.close().catch(() => {}); ctx = null; }
   }

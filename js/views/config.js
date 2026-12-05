@@ -165,6 +165,65 @@ export function montar(raiz, ir) {
       d.append(el('h3', 'cartao-nome', titulo), el('p', 'cartao-desc', texto));
       secL.append(d);
     });
+    // DIAGNÓSTICO DO SOM.
+    //
+    // Por que existe: o APK soou pior do que o mesmo app no navegador, e eu
+    // não tinha como saber por quê — se o WebView não decodifica as
+    // gravações, se elas não chegam, ou se o som saiu antes de carregarem.
+    // Perguntar ao aparelho é a única resposta que não é chute. Mostra o que
+    // mediu, com um botão que copia o texto para mandar.
+    const secD = el('section', 'grupo');
+    secD.append(el('h2', 'rotulo-grupo', 'Diagnóstico do som'));
+    secD.append(el('p', 'cartao-desc', 'Se o violão soar artificial, toque aqui: '
+      + 'o app tenta carregar uma gravação e diz exatamente o que aconteceu.'));
+    const saidaD = el('pre', 'area-tab');
+    saidaD.hidden = true;
+    const btD = el('button', 'botao-sec', 'Testar o som do violão');
+    btD.onclick = async () => {
+      btD.disabled = true; btD.textContent = 'Testando…';
+      const linhas = [];
+      try {
+        const V = await import('../violao.js');
+        const arq = V.arquivoDaNota(45, 5);          // Lá da 5ª corda solta
+        linhas.push('arquivo esperado: ' + arq);
+        const r = await fetch('./audio/violao/' + arq);
+        linhas.push('download: HTTP ' + r.status + ' · tipo ' + (r.headers.get('content-type') || '?'));
+        const dados = await r.arrayBuffer();
+        linhas.push('bytes recebidos: ' + dados.byteLength);
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        linhas.push('taxa do aparelho: ' + ctx.sampleRate + ' Hz');
+        const buf = await new Promise((ok, falhou) => {
+          const ret = ctx.decodeAudioData(dados.slice(0), ok, falhou);
+          if (ret && ret.then) ret.then(ok, falhou);
+        });
+        linhas.push('DECODIFICOU: ' + buf.duration.toFixed(2) + ' s · '
+          + buf.numberOfChannels + ' canal · ' + buf.sampleRate + ' Hz');
+        linhas.push('→ as gravações funcionam neste aparelho.');
+        ctx.close().catch(() => {});
+      } catch (e) {
+        linhas.push('FALHOU: ' + (e && e.message ? e.message : e));
+        linhas.push('→ o som está saindo da síntese de reserva. É isto que preciso saber.');
+      }
+      saidaD.textContent = linhas.join('\n');
+      saidaD.hidden = false;
+      btD.disabled = false; btD.textContent = 'Testar de novo';
+    };
+    const btCopiaD = el('button', 'botao-texto', 'Copiar o resultado');
+    btCopiaD.onclick = () => {
+      const t = saidaD.textContent;
+      if (!t) return;
+      const naoDeu = () => {
+        const sel = window.getSelection(); const rg = document.createRange();
+        rg.selectNodeContents(saidaD); sel.removeAllRanges(); sel.addRange(rg);
+        btCopiaD.textContent = 'Selecionei: copie à mão';
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(() => { btCopiaD.textContent = 'Copiado'; }, naoDeu);
+      } else naoDeu();
+    };
+    secD.append(btD, saidaD, btCopiaD);
+    tela.append(secD);
+
     tela.append(secL);
 
     window.scrollTo(0, 0);

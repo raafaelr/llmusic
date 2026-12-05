@@ -163,6 +163,19 @@ nos dois temas (`data-tema="claro"` / `"escuro"`) pega quase todo problema visua
   página inteira para o lado.
 - Aviso silencioso no CI é perigoso. Os passos de assinatura e de ícones **falham**
   de propósito em vez de só avisar.
+- **Som: esperar a gravação antes de tocar.** O `sequencia()` disparava o
+  carregamento sem esperar, "para não deixar silêncio depois do toque". O
+  efeito real foi pior: o PRIMEIRO toque saía sintetizado, e quem aperta uma
+  vez e julga o som ouve a reserva. O APK pareceu ter o som velho porque, na
+  prática, tinha. Agora espera e avisa ("⋯ preparando o som"), com contador de
+  geração para abandonar a sequência se a pessoa desistir no meio — trava
+  booleana não serve, porque `sequencia()` chama `parar()` na primeira linha.
+- **Quando o aparelho é a única resposta, pergunte ao aparelho.** A tela de
+  configurações tem "Diagnóstico do som": baixa uma gravação, decodifica e
+  mostra HTTP, bytes, taxa, duração e canais, com botão de copiar. Foi criado
+  porque o APK soou pior que o navegador e não havia como saber se era codec,
+  download ou ordem de carregamento. Chutar formato e converter 116 arquivos
+  sem medir seria trabalho no escuro.
 - **Tela nunca afirma o que não conferiu.** A tela "Atualizar e backup" dizia
   "Procurei há pouco e não havia versão nova" quando a última consulta tinha
   menos de 6 horas — sem ter consultado. Num dia de cinco publicações, isso

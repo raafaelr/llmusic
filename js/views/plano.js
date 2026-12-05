@@ -159,6 +159,12 @@ export function montar(raiz, ir) {
       const alvos = notasSvg();
       await tocador.sequencia(eventos, {
         bpm: Number(inpBpm.value) || 60,
+        // Enquanto as gravações chegam, o botão diz. Antes o som saía
+        // sintetizado nesse intervalo e ninguém era avisado.
+        aoCarregar: (carregando) => {
+          if (carregando) { btOuvir.textContent = '⋯ preparando o som'; btOuvir.disabled = true; }
+          else { btOuvir.disabled = false; btOuvir.textContent = '■ Parar'; }
+        },
         // Destaca a nota que está soando: ver e ouvir juntos é o que ensina
         // qual dedo faz qual som.
         aoTocar: (i) => {
