@@ -219,9 +219,110 @@ export function criarCorpo(ctx) {
   return { entrada: cadeia[0], saida };
 }
 
+// ---------------------------------------------------------------------------
+// AMOSTRAS REAIS — violão nylon gravado, uma nota por arquivo
+// ---------------------------------------------------------------------------
+// Por que existem, depois de tanto trabalho na síntese: "metalizado" é a
+// assinatura do Karplus-Strong, não um ajuste que faltou. O algoritmo modela
+// uma corda esticada e o que sai é uma corda esticada. Afinação, decaimento,
+// posição de palhetada, caixa de ressonância, variantes e transiente de unha
+// melhoraram cada um a sua parte — e continuou não soando como violão,
+// porque não é.
+//
+// As amostras são do soundfont Musyng Kite, CC BY-SA 3.0 (crédito e detalhes
+// em audio/violao/LICENCA.md). Escolhido medindo contra a outra opção:
+// soundfont GM às vezes estica UMA gravação para várias notas, e aí a nota
+// aguda soa como a grave acelerada. Medido por correlação entre a nota n
+// acelerada em um semitom e a nota n+1 — no FluidR3, 18 dos 48 pares eram a
+// mesma gravação; no Musyng Kite, 1.
+//
+// A SÍNTESE NÃO FOI REMOVIDA, e é reserva de verdade: enquanto o arquivo da
+// nota não chegou (primeira abertura, rede lenta, cache ainda vazio) ou se
+// faltar, o som sai sintetizado. Nunca há silêncio por falta de arquivo.
+
+const PC_NOME = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+// Nome do arquivo de uma nota: MIDI 60 é C4, a convenção do soundfont.
+export const arquivoDaNota = (midi) => PC_NOME[midi % 12] + (Math.floor(midi / 12) - 1) + '.mp3';
+export const MIDI_MIN = 40, MIDI_MAX = 88;   // o que existe em audio/violao/
+
+// Decodificado por contexto. O limite existe porque 49 notas decodificadas
+// passam de 25 MB de memória, e celular modesto não tem isso de sobra para um
+// app de estudo. Guarda as últimas usadas e descarta as mais antigas.
+const LIMITE_DECODIFICADO = 30;
+const amostras = new WeakMap();    // ctx → Map(midi → AudioBuffer)
+const carregando = new WeakMap();  // ctx → Map(midi → Promise)
+
+function gaveta(mapa, ctx) {
+  if (!mapa.has(ctx)) mapa.set(ctx, new Map());
+  return mapa.get(ctx);
+}
+
+// Carrega e decodifica uma nota. Devolve promessa; falha em silêncio (a
+// reserva sintetizada cobre), porque travar o estudo por causa de um arquivo
+// de áudio seria pior do que um som menos bonito.
+export function carregarAmostra(ctx, midi) {
+  if (midi < MIDI_MIN || midi > MIDI_MAX) return Promise.resolve(null);
+  const prontas = gaveta(amostras, ctx);
+  if (prontas.has(midi)) return Promise.resolve(prontas.get(midi));
+  const emCurso = gaveta(carregando, ctx);
+  if (emCurso.has(midi)) return emCurso.get(midi);
+
+  const p = fetch('./audio/violao/' + arquivoDaNota(midi))
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+    // decodeAudioData com promessa não existe em WebView antigo; o callback
+    // existe em todos. Daí as duas formas.
+    .then((dados) => new Promise((ok, falhou) => {
+      const ret = ctx.decodeAudioData(dados, ok, falhou);
+      if (ret && ret.then) ret.then(ok, falhou);
+    }))
+    .then((buf) => {
+      prontas.set(midi, buf);
+      // Descarta as mais antigas: Map preserva a ordem de inserção, então a
+      // primeira chave é a mais velha.
+      while (prontas.size > LIMITE_DECODIFICADO) prontas.delete(prontas.keys().next().value);
+      emCurso.delete(midi);
+      return buf;
+    })
+    .catch(() => { emCurso.delete(midi); return null; });
+
+  emCurso.set(midi, p);
+  return p;
+}
+
+// Carrega de uma vez as notas que uma peça ou exercício vai usar, para o
+// primeiro toque já sair com som real em vez de sintetizado.
+export function precarregar(ctx, midis) {
+  const unicas = [...new Set(midis)].filter((m) => m >= MIDI_MIN && m <= MIDI_MAX);
+  return Promise.all(unicas.map((m) => carregarAmostra(ctx, m)));
+}
+
+// A caixa de ressonância fica aqui, uma por contexto, e vale SÓ para a
+// síntese: a gravação já traz o corpo do instrumento dentro, e filtrar de
+// novo embarraria o som.
+const corpos = new WeakMap();
+function corpoDe(ctx, destino) {
+  let c = corpos.get(ctx);
+  if (!c) { c = criarCorpo(ctx); corpos.set(ctx, c); c.ligados = new Set(); }
+  if (!c.ligados.has(destino)) { c.saida.connect(destino); c.ligados.add(destino); }
+  return c.entrada;
+}
+
 // Toca uma nota no instante "quando" (relógio do AudioContext).
 export function tocarNota(ctx, destino, midi, quando, volume = 0.5) {
   const fonte = ctx.createBufferSource();
+  const real = gaveta(amostras, ctx).get(midi);
+  if (real) {
+    // Som gravado: vai direto, sem a caixa de filtros.
+    fonte.buffer = real;
+    const g = ctx.createGain();
+    g.gain.value = volume;
+    fonte.connect(g); g.connect(destino);
+    fonte.start(quando);
+    return fonte;
+  }
+  // Ainda não chegou: toca sintetizado AGORA e pede o arquivo para a próxima
+  // vez. Quem está estudando não espera download.
+  carregarAmostra(ctx, midi);
   fonte.buffer = bufferDaNota(ctx, midi, variantePara(midi));
   // Micro-desafinação, como numa corda que acabou de ser afinada no ouvido:
   // 3 cents para cima ou para baixo. Longe de soar desafinado (o ouvido
@@ -230,7 +331,7 @@ export function tocarNota(ctx, destino, midi, quando, volume = 0.5) {
   fonte.playbackRate.value = Math.pow(2, (((midi * 7919) % 7) - 3) / 1200);
   const g = ctx.createGain();
   g.gain.value = volume;
-  fonte.connect(g); g.connect(destino);
+  fonte.connect(g); g.connect(corpoDe(ctx, destino));
   fonte.start(quando);
   return fonte;
 }

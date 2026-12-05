@@ -16,6 +16,7 @@
 //
 // Uso: node scripts/conferir-som.mjs [caminho-do-repo]
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const RAIZ = resolve(process.argv[2] || process.cwd());
@@ -104,6 +105,60 @@ for (const sr of [44100, 48000]) {
     }
   }
   console.log('  ' + NOTAS.length + ' notas · pior desvio: ' + pior.toFixed(2) + ' cents (midi ' + piorNota + ')');
+}
+
+// ===========================================================================
+// AS AMOSTRAS GRAVADAS
+//
+// A síntese acima é a RESERVA. O som que o app toca de verdade vem de
+// audio/violao/: 49 gravações de violão nylon, uma por nota. O que se confere
+// aqui é que o conjunto está completo e íntegro — arquivo faltando significa
+// nota saindo sintetizada sem ninguém perceber, e é esse tipo de degradação
+// silenciosa que já custou caro neste projeto.
+import { readdirSync, statSync, existsSync } from 'node:fs';
+const { arquivoDaNota, MIDI_MIN, MIDI_MAX } = await import(pathToFileURL(RAIZ + '/js/violao.js').href);
+
+console.log('\n--- AMOSTRAS GRAVADAS ---');
+const PASTA = RAIZ + '/audio/violao';
+if (!existsSync(PASTA)) {
+  erro('a pasta audio/violao/ não existe — o app cairia todo na síntese de reserva');
+} else {
+  let bytes = 0, faltando = 0;
+  for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
+    const f = PASTA + '/' + arquivoDaNota(m);
+    if (!existsSync(f)) { erro('falta a amostra da nota MIDI ' + m + ' (' + arquivoDaNota(m) + ')'); faltando++; continue; }
+    const tam = statSync(f).size;
+    bytes += tam;
+    // MP3 de 3 s por volta de 16 KB. Muito menor é arquivo truncado.
+    if (tam < 3000) erro(arquivoDaNota(m) + ': só ' + tam + ' bytes — truncado?');
+  }
+  console.log('  ' + (MIDI_MAX - MIDI_MIN + 1 - faltando) + ' de ' + (MIDI_MAX - MIDI_MIN + 1)
+    + ' notas · ' + (bytes / 1024).toFixed(0) + ' KB');
+
+  // A licença CC BY-SA obriga crédito e obriga dizer que houve modificação.
+  // Sem o aviso, a distribuição está irregular — e o repositório é público.
+  const lic = PASTA + '/LICENCA.md';
+  if (!existsSync(lic)) erro('falta audio/violao/LICENCA.md — CC BY-SA exige o crédito junto da obra');
+  else {
+    const t = readFileSync(lic, 'utf8');
+    for (const exigido of ['CC BY-SA', 'Musyng Kite', 'Modificações']) {
+      if (!t.includes(exigido)) erro('LICENCA.md não menciona "' + exigido + '"');
+    }
+  }
+
+  // O crédito tem de estar na TELA também: o APK vai para o celular sem
+  // levar o repositório, e a licença exige crédito para quem recebe a obra.
+  const cfg = readFileSync(RAIZ + '/js/views/config.js', 'utf8');
+  if (!cfg.includes('Musyng Kite') || !cfg.includes('CompartilhaIgual')) {
+    erro('a tela de configurações não mostra o crédito das amostras (CC BY-SA exige)');
+  }
+
+  // E têm de entrar no cache offline, senão o som real desaparece sem rede.
+  const sw = readFileSync(RAIZ + '/sw.js', 'utf8');
+  let foraDoCache = 0;
+  for (let m = MIDI_MIN; m <= MIDI_MAX; m++) if (!sw.includes('audio/violao/' + arquivoDaNota(m))) foraDoCache++;
+  if (foraDoCache) erro(foraDoCache + ' amostra(s) fora do sw.js — sem rede o app perde o som real');
+  else console.log('  todas no cache offline');
 }
 
 console.log(`\nErros: ${erros} · Avisos: ${avisos}`);

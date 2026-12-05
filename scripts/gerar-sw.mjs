@@ -29,7 +29,10 @@ const PASTAS_FORA = new Set(['.git', '.github', 'node_modules', 'scripts', 'andr
 // guardá-los offline seria peso morto.
 const CAMINHOS_FORA = new Set(['icons/android']);
 // Extensões que o app precisa ter offline.
-const EXTENSOES = new Set(['.html', '.css', '.js', '.mjs', '.woff2', '.svg', '.png', '.webmanifest', '.json']);
+// .mp3 entrou junto com as amostras de violão: sem isto, as 49 notas ficam
+// fora do cache e o app perde o som real quando está offline — que é
+// justamente o caso de uso de um app de estudo no celular.
+const EXTENSOES = new Set(['.html', '.css', '.js', '.mjs', '.woff2', '.svg', '.png', '.webmanifest', '.json', '.mp3']);
 // Arquivos soltos que não fazem parte do app.
 const ARQUIVOS_FORA = new Set(['sw.js', 'package.json', 'package-lock.json', 'capacitor.config.json']);
 

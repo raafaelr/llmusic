@@ -1,7 +1,8 @@
 // Tocador de exemplos das aulas: nota solta, acorde, escala e trechos de partitura.
-// Usa o som de violão sintetizado (js/violao.js), então não existe nenhum arquivo de áudio.
+// Som: amostras de violão nylon gravado (audio/violao/, CC BY-SA 3.0) com a
+// síntese de js/violao.js como reserva enquanto o arquivo da nota não chegou.
 // Um tocador por tela: a tela cria com criarTocador() e chama fechar() ao sair.
-import { tocarNota, tocarAcorde, criarCorpo } from '../violao.js';
+import { tocarNota, tocarAcorde, precarregar } from '../violao.js';
 import { VALOR } from '../musica/notacao.js';
 
 export function criarTocador() {
@@ -16,12 +17,10 @@ export function criarTocador() {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       saida = ctx.createGain();
       saida.gain.value = 0.9;
-      // A caixa do violão fica aqui, UMA por tela, e não uma por nota: o
-      // instrumento tem um corpo só, e repetir os filtros a cada nota
-      // custaria processamento à toa no celular.
-      const corpo = criarCorpo(ctx);
-      saida.connect(corpo.entrada);
-      corpo.saida.connect(ctx.destination);
+      // A caixa de ressonância NÃO entra aqui: ela vale só para o som
+      // sintetizado, e quem cuida disso é o js/violao.js. Amostra gravada já
+      // tem o corpo do instrumento dentro — filtrar de novo embarraria.
+      saida.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
@@ -54,6 +53,10 @@ export function criarTocador() {
   function sequencia(eventos, { bpm = 72, aoTocar = null, aoFim = null, volume = 0.5 } = {}) {
     parar();
     const c = ligar();
+    // Pede os arquivos das notas desta sequência. Não espera: se chegarem a
+    // tempo, sai gravado; se não, sai sintetizado e na próxima vez sai
+    // gravado. Esperar deixaria um silêncio depois do toque no botão.
+    precarregar(c, eventos.flatMap((e) => e.midis || (e.midi !== undefined ? [e.midi] : [])));
     const seg = 60 / bpm;
     tocandoAgora = true;
     let t = 0.12;

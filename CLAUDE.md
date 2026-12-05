@@ -74,8 +74,21 @@ JavaScript puro, ES modules, **sem framework e sem build**. ~110 arquivos `.js`.
   `Backup.importar` **funde, não sobrescreve**: prática pelo maior, progresso
   campo a campo (estudada OR, melhor quiz, autoavaliação mais recente), sessões
   e avaliações por união, config pelo carimbo mais recente.
-- `js/violao.js` — som do violão por Karplus-Strong estendido, sem nenhum
-  arquivo de áudio. O atraso do laço é FRACIONÁRIO (parte inteira + filtro
+- `audio/violao/` — **49 gravações de violão nylon**, uma por nota (MIDI 40 a
+  88), do soundfont Musyng Kite, **CC BY-SA 3.0**. São o som que o app toca.
+  Convertidas para mono e recortadas ao braço — isso é ADAPTAÇÃO, então os
+  arquivos seguem sob a mesma licença (ver `audio/violao/LICENCA.md`). O
+  código continua MIT: a cláusula 4(b) da própria licença isenta a Coleção.
+  **A licença exige crédito visível para quem recebe a obra**, e o APK não
+  leva o repositório — por isso o crédito está na TELA, em
+  `js/views/config.js`, e `conferir-som.mjs` falha se sair de lá. Escolhido
+  medindo: soundfont GM às vezes estica uma gravação para várias notas, e no
+  FluidR3 isso acontecia em 18 dos 48 pares de notas vizinhas; no Musyng
+  Kite, em 1.
+- `js/violao.js` — carrega as amostras sob demanda (máximo de 30 decodificadas
+  ao mesmo tempo: as 49 passam de 25 MB de memória) e tem a SÍNTESE como
+  reserva de verdade, para enquanto o arquivo não chegou ou se faltar — nunca
+  há silêncio por falta de arquivo. A síntese é Karplus-Strong estendido. O atraso do laço é FRACIONÁRIO (parte inteira + filtro
   passa-tudo): com comprimento inteiro, como era antes, a nota saía até 33
   cents abaixo. O decaimento é por TEMPO (tau), não por volta do laço — por
   volta, a nota aguda morria em meio segundo. `criarCorpo()` é a caixa de
@@ -94,7 +107,8 @@ node scripts/validar-curso.mjs       # 167 aulas, 0 erros — e a resposta certa
 node scripts/conferir-perguntas.mjs  # 20 mil perguntas geradas (Teoria e CAGED)
 node scripts/conferir-acordes.mjs    # 264 acordes, 536 formas, tocadas no papel
 node scripts/conferir-treino.mjs     # padrões do treino diário, tocados no papel
-node scripts/conferir-som.mjs        # afinação do violão sintetizado (49 notas)
+node scripts/conferir-som.mjs        # afinação da síntese + as 49 gravações,
+                                     # o cache offline e o crédito da licença
 node scripts/conferir-contraste.mjs  # WCAG medido na tela, nos dois temas
                                      # (precisa de playwright instalado)
 node scripts/gerar-sw.mjs            # regenera sw.js, js/versao.js, versao.json

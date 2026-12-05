@@ -139,6 +139,32 @@ export function montar(raiz, ir) {
     sec5.append(bts);
     tela.append(sec5);
 
+    // CRÉDITOS E LICENÇAS.
+    //
+    // Não é enfeite: as amostras de violão são CC BY-SA 3.0, e essa licença
+    // EXIGE o crédito visível para quem recebe a obra. O APK vai para o
+    // celular sem levar o repositório, então um comentário no código não
+    // cumpre a obrigação — tem de estar na tela.
+    const secL = el('section', 'grupo');
+    secL.append(el('h2', 'rotulo-grupo', 'Créditos e licenças'));
+    const creditos = [
+      ['Som do violão', 'Gravações do soundfont Musyng Kite, adaptadas (mono, '
+        + 'recortadas ao braço do violão). Licença Creative Commons '
+        + 'Atribuição-CompartilhaIgual 3.0 — as amostras seguem sob a mesma licença.'],
+      ['Ícones', 'Tabler Icons, de Paweł Kuna. Licença MIT.'],
+      ['Exercícios de técnica', 'Padrões de mão direita no enquadramento do Op. 1 de '
+        + 'Mauro Giuliani (1781–1829) e cadências de Carulli (1770–1841) e Sor '
+        + '(1778–1839) — todos em domínio público. Os padrões são gerados por '
+        + 'combinação, não reproduzidos de edição moderna.'],
+      ['O programa', 'Código do LLMusic sob licença MIT.']
+    ];
+    creditos.forEach(([titulo, texto]) => {
+      const d = el('div', 'cartao-estatico');
+      d.append(el('h3', 'cartao-nome', titulo), el('p', 'cartao-desc', texto));
+      secL.append(d);
+    });
+    tela.append(secL);
+
     window.scrollTo(0, 0);
   }
 
