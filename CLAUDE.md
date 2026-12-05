@@ -111,8 +111,9 @@ node scripts/validar-curso.mjs       # 167 aulas, 0 erros — e a resposta certa
 node scripts/conferir-perguntas.mjs  # 20 mil perguntas geradas (Teoria e CAGED)
 node scripts/conferir-acordes.mjs    # 264 acordes, 536 formas, tocadas no papel
 node scripts/conferir-treino.mjs     # padrões do treino diário, tocados no papel
-node scripts/conferir-som.mjs        # afinação da síntese + as 49 gravações,
-                                     # o cache offline e o crédito da licença
+node scripts/conferir-som.mjs        # afinação da síntese, as 116 gravações e
+                                     # seus checksums, a escolha por corda,
+                                     # o cache offline e a procedência
 node scripts/conferir-contraste.mjs  # WCAG medido na tela, nos dois temas
                                      # (precisa de playwright instalado)
 node scripts/gerar-sw.mjs            # regenera sw.js, js/versao.js, versao.json
